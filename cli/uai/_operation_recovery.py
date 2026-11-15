@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -102,7 +101,9 @@ def request_record(command_id, request_id, subject_ref=None):
 
 
 def with_observation(record, payload):
-    updated = deepcopy(record)
+    # Only these top-level observation fields change. The request is immutable;
+    # the operation owner supplies a fresh state before synchronous persistence.
+    updated = dict(record)
     for field in ("phase", "lifecycle_status", "terminal", "cleanup_complete"):
         if field in payload:
             updated[field] = payload[field]

@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 import hashlib
+import logging
 import math
 import time
 import uuid
@@ -55,6 +56,7 @@ class OperationHandle:
         "_terminal_receipt",
         "_recovery_records",
         "_unobserved_accept",
+        "_durable_journals",
     )
 
     def __init__(
@@ -71,6 +73,7 @@ class OperationHandle:
         self._terminal_receipt = None
         self._recovery_records = {}
         self._unobserved_accept = False
+        self._durable_journals = ()
         if generation is not None:
             self._set_generation(generation)
 
@@ -110,7 +113,11 @@ class OperationHandle:
         if self._runtime_session is not None:
             state["runtime_session"] = self._runtime_session._machine_state()
         if self._terminal_receipt is not None:
-            state["terminal_receipt"] = deepcopy(self._terminal_receipt)
+            # Internal synchronous store/restore handoff. Public receipt()
+            # constructs its isolated Result at the actual public boundary.
+            state["terminal_receipt"] = self._terminal_receipt
+        if self._durable_journals:
+            state["durable_journals"] = [{"journal_id": handle._journal_id} for handle in self._durable_journals]
         return state
 
     def _set_generation(self, value: object) -> None:
@@ -122,6 +129,9 @@ class OperationHandle:
         self._generation = value
 
     def _update(self, result: "Result") -> "Result":
+        custody_by_id = {handle._journal_id: handle for handle in self._durable_journals}
+        custody_by_id.update({handle._journal_id: handle for handle in result.durable_journals})
+        self._durable_journals = tuple(custody_by_id.values())
         payload = result._machine_payload
         if isinstance(payload, Mapping):
             ref = payload.get("operation_ref")
@@ -135,7 +145,7 @@ class OperationHandle:
                 from .runtime_session import _from_operation_payload
 
                 self._runtime_session = _from_operation_payload(self._client, payload)
-            if result.ok:
+            if result.ok or result.durable_journals:
                 self._persist(payload)
         return result
 
@@ -162,7 +172,7 @@ class OperationHandle:
         if self._released:
             raise UsageError(code="operation_handle_released",
                              message="cannot checkpoint a released operation")
-        record = deepcopy(next(iter(self._recovery_records.values()), {
+        record = dict(next(iter(self._recovery_records.values()), {
             "schema": "uai.operation.custody/2", "state": {}, "released": False,
         }))
         record["state"] = self._machine_state()
@@ -199,8 +209,11 @@ class OperationHandle:
         if self._released and self._terminal_receipt is not None:
             from .result import Result
             from .artifact import _from_payload
-            return Result(deepcopy(self._terminal_receipt), long_running=True,
+            from .asset_durable import _from_payload as _durable_from_payload
+            return Result(self._terminal_receipt, long_running=True,
                           artifacts=_from_payload(self._client, self._terminal_receipt.get("payload", {})),
+                          durable_journals=tuple({journal._journal_id: journal for journal in (
+                              *self._durable_journals, *_durable_from_payload(self._client, self._terminal_receipt))}.values()),
                           runtime_session=self._runtime_session)
         result = self._execute(
             "operation.receipt", {"operation_ref": self._operation_ref}
@@ -256,25 +269,45 @@ class OperationHandle:
         if self._released:
             return self.receipt()
         deadline = None if timeout is None else time.monotonic() + timeout
+        started = time.monotonic()
+        calls = {"resume": 0.0, "status": 0.0, "receipt": 0.0, "sleep": 0.0}
+        observations = 0
+
+        def timed(name, function):
+            before = time.monotonic()
+            try:
+                return function()
+            finally:
+                calls[name] += time.monotonic() - before
+
+        def terminal_receipt():
+            value = timed("receipt", self.receipt)
+            logging.getLogger(__name__).debug(
+                "uai operation wait total=%.6f resume=%.6f status=%.6f receipt=%.6f sleep=%.6f observations=%d",
+                time.monotonic() - started, calls["resume"], calls["status"],
+                calls["receipt"], calls["sleep"], observations)
+            return value
+
         if self._unobserved_accept and self._generation is not None and until is None and on_observation is None:
             # resume validates custody/generation before native work. Terminal
             # operations return their snapshot without replaying work.
-            result = self.resume()
+            result = timed("resume", self.resume)
             error = result.error
             if not result.ok and isinstance(error, Mapping) and error.get("code") == "operation_generation_mismatch":
                 # The owner rejects this mismatch before mutation; refresh once
                 # and continue through the ordinary observed-state loop.
-                result = self.status()
+                result = timed("status", self.status)
             elif result.ok and not result._machine_payload.get("terminal"):
-                time.sleep(poll_seconds)
+                timed("sleep", lambda: time.sleep(poll_seconds))
         else:
-            result = self.status()
+            result = timed("status", self.status)
         while result.ok:
+            observations += 1
             payload = result._machine_payload
             if on_observation is not None:
                 on_observation(result)
             if payload.get("terminal"):
-                return self.receipt()
+                return terminal_receipt()
             if until is not None and until(result):
                 return result
             if deadline is not None and time.monotonic() >= deadline:
@@ -283,9 +316,9 @@ class OperationHandle:
                                  diagnostic={"recovery_name": self.recovery_name, "retry_safe": False})
             if payload.get("error_code") == "native_stop_pending_deadline_exceeded":
                 return result
-            result = self.resume()
+            result = timed("resume", self.resume)
             if result.ok and not result._machine_payload.get("terminal"):
-                time.sleep(poll_seconds)
+                timed("sleep", lambda: time.sleep(poll_seconds))
         return result
 
     def finish(self, *, timeout=None, poll_seconds=0.1, on_observation=None):
@@ -293,7 +326,9 @@ class OperationHandle:
         receipt = self.wait(timeout=timeout, poll_seconds=poll_seconds, on_observation=on_observation)
         if not receipt.ok or receipt._machine_payload.get("schema") != "uai.long_running.receipt.v1":
             return receipt
+        release_started = time.monotonic()
         released = self.release()
+        logging.getLogger(__name__).debug("uai operation release total=%.6f", time.monotonic() - release_started)
         return receipt if released.ok else released
 
     def finish_result(self, *, timeout=None, poll_seconds=0.1, on_observation=None):
@@ -316,6 +351,7 @@ class OperationHandle:
                 on_observation(observation)
 
         receipt = self.finish(timeout=timeout, poll_seconds=poll_seconds, on_observation=collect)
+        validation_started = time.monotonic()
         collect(receipt)
         receipt.raise_for_error()
         signal = receipt._machine_payload.get("latest_signal", {})
@@ -331,14 +367,18 @@ class OperationHandle:
                        "recovery_action": f"client.operation.recover({self.recovery_name!r})",
                        "diagnostics": diagnostics},
             )
-        business_response = deepcopy(dict(response))
-        business = Result(business_response)
+        projection_started = time.monotonic()
+        logging.getLogger(__name__).debug("uai operation receipt_validation total=%.6f", projection_started - validation_started)
+        business_response = dict(response)
+        business = Result._from_owned_response(business_response)
         for diagnostic in business.diagnostics:
             if diagnostic not in diagnostics:
                 diagnostics.append(diagnostic)
         business_response["diagnostics"] = diagnostics
-        return self._client._wrap_result(response["command_id"], Result(business_response),
-                                         allow_operation_handle=False)
+        wrapped = self._client._wrap_result(response["command_id"], Result._from_owned_response(business_response),
+                                            allow_operation_handle=False)
+        logging.getLogger(__name__).debug("uai operation result_projection total=%.6f", time.monotonic() - projection_started)
+        return wrapped
 
     def close(self, reason="operation close", *, timeout=None, poll_seconds=0.1, on_observation=None):
         """Cancel owned work, drain it, preserve its receipt and release custody."""
@@ -383,7 +423,6 @@ class OperationNamespace:
         if result.operation is None:
             record["phase"] = "completed"
             record["released"] = True
-            record["response"] = deepcopy(dict(result._machine_response))
             custody.store(self._client, name, record)
             return
         result.operation._recovery_records[name] = record
@@ -435,6 +474,8 @@ class OperationNamespace:
 
             handle._set_runtime_session(RuntimeSessionHandle._from_machine_state(self._client, runtime_state))
         receipt = state.get("terminal_receipt")
+        from .asset_durable import _from_payload as _durable_from_payload
+        handle._durable_journals = _durable_from_payload(self._client, state)
         if isinstance(receipt, Mapping):
             payload = receipt.get("payload", {})
             if (receipt.get("ok") is True and isinstance(payload, Mapping)
@@ -445,6 +486,9 @@ class OperationNamespace:
 
     def recover(self, name: str) -> OperationHandle:
         """Recover the original operation, including a lost initial response."""
+        return self._recover(name)
+
+    def _recover(self, name: str, *, allow_durable=False):
         saved = custody.load(self._client, name)
         state = saved.get("state", {})
         if not isinstance(state, Mapping) or not state.get("operation_ref"):
@@ -458,11 +502,33 @@ class OperationNamespace:
             result = self._client._execute_operation_lifecycle("operation.recover", request)
             if not result.ok:
                 self._raise_recovery_error(name, result)
+            if result._machine_payload.get("schema") == "uai.long_running.durable_recovery.v1":
+                if allow_durable:
+                    return result
+                self._raise_recovery_error(name, result)
             state = result._machine_payload
         handle = self._from_machine_state(state)
         handle._recovery_records[name] = saved
         if saved.get("released") and handle._terminal_receipt is not None:
             handle._released = True
+            # Older failure receipts kept the recovery notice but omitted its
+            # custody. Ask the existing owner about this original request only.
+            # This is discovery of retained output, never another import.
+            def has_custody_notice(value):
+                if isinstance(value, Mapping):
+                    return (value.get("code") == "durable_recovery_custody_available"
+                            or any(has_custody_notice(child) for child in value.values()))
+                return isinstance(value, (list, tuple)) and any(has_custody_notice(child) for child in value)
+            if (allow_durable and not handle.receipt().durable_journals
+                    and has_custody_notice(handle._terminal_receipt) and saved.get("request", {}).get("request_id")):
+                recovered = self._client._execute_operation_lifecycle("operation.recover", saved["request"])
+                if recovered.ok and recovered.durable_journals:
+                    handle._durable_journals = recovered.durable_journals
+                    handle._persist()
+                    if recovered._machine_payload.get("schema") == "uai.long_running.durable_recovery.v1":
+                        return recovered
+                else:
+                    self._raise_recovery_error(name, recovered)
             return handle
         result = handle.status()
         if not result.ok:
@@ -472,6 +538,13 @@ class OperationNamespace:
                 handle._released = True
                 handle._persist()
                 return handle
+            if allow_durable and saved.get("request", {}).get("request_id"):
+                recovered = self._client._execute_operation_lifecycle("operation.recover", saved["request"])
+                if (recovered.ok and recovered._machine_payload.get("schema")
+                        == "uai.long_running.durable_recovery.v1"):
+                    return recovered
+                if not recovered.ok:
+                    self._raise_recovery_error(name, recovered)
             self._raise_recovery_error(name, result)
         return handle
 

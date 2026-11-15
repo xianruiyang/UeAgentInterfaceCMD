@@ -107,6 +107,27 @@ import. Typed import errors retain `mutation_started` when supplied by the owner
 These are coordinator facts, not client inferences; see the Plugin's
 `docs/contracts/simple_authoring_typed_crud.md` for transaction ownership.
 
+`content_graph.export_workspace` defaults to the current `v4` complete workspace.
+The existing publisher migrates a directory's machine metadata atomically while
+retaining authored bytes, unapplied edits and its consumption state. Explicit
+`workspace_format="v2"` or `"v3"` retains the legacy whole-model fingerprint
+contract and its actual computation. Old plugin writers must not resume writing
+a migrated v4 directory; compatibility is handled by the current service reader,
+not by assuming an unknown old binary understands a future version. Default
+committed export never silently becomes full export when observation is missing.
+The stream consumption frontier advances only over complete represented commits;
+another workspace/profile consumes independently. A post-apply error's typed
+custody belongs to that original request; resume/inspect and refresh-only do not
+replay native actions. Confirmed rollback cleanup may leave no live journal,
+which must not be advertised as a usable recovery handle.
+
+Committed refresh compares the original accepted typed intent, its observed
+native result and the latest author nodes. Later independent author edits remain
+pending input, even when their document is republished. A real overlapping
+structural conflict or missing legacy evidence leaves the whole commit pending;
+it neither overwrites those bytes nor replays the native operation. Consumption
+and the most recently read source text are separate baselines.
+
 Closing a client closes only its owned transport. This module does not claim
 that a particular UE query, operation, persistence path, or independent
 readback has been proven; those claims require the owning command and direct

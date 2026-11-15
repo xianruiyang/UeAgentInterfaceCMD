@@ -101,6 +101,7 @@ _MACHINE_FIELDS = frozenset(
         "default_output_file",
         "digest",
         "digests",
+        "durable_journals",
         "editor_instance_id",
         "editor_process_identity",
         "evidence_id",
@@ -265,6 +266,17 @@ def _project_declared_model_result(
     if not isinstance(value, Mapping):
         return {}
     projected: dict[str, Any] = {}
+    for name, selected in _select_declared_model_fields(value, fields):
+        projected[name] = _project_public_value(selected, hidden_fields)
+    if "warnings" in value:
+        projected["warnings"] = deepcopy(value["warnings"])
+    return projected
+
+
+def _select_declared_model_fields(value, fields):
+    """Validate declared paths without constructing an unused public payload."""
+    if not isinstance(value, Mapping):
+        return
     for name, source_path in fields:
         selected: Any = value
         for segment in source_path:
@@ -274,10 +286,7 @@ def _project_declared_model_result(
                     message=f"declared model result field is missing: {name}",
                 )
             selected = selected[segment]
-        projected[name] = _project_public_value(selected, hidden_fields)
-    if "warnings" in value:
-        projected["warnings"] = deepcopy(value["warnings"])
-    return projected
+        yield name, selected
 
 _VOXEL_GRID_PAYLOAD_FIELDS = frozenset(
     {
@@ -338,7 +347,7 @@ class Result:
 
     __slots__ = (
         "_response",
-        "_public_response",
+        "_projection_options",
         "_artifacts",
         "_primary_artifact",
         "_additional_artifacts",
@@ -372,6 +381,14 @@ class Result:
                 message="server response must be a mapping",
             )
         snapshot = deepcopy(dict(raw_response))
+        self._set_snapshot(snapshot)
+        self._configure_view(long_running=long_running, operation=operation, artifacts=artifacts,
+                             durable_journals=durable_journals, runtime_session=runtime_session,
+                             voxel_grid=voxel_grid, rig_bake_context=rig_bake_context,
+                             voxel_grid_projection=voxel_grid_projection, hidden_fields=hidden_fields,
+                             model_result_fields=model_result_fields)
+
+    def _set_snapshot(self, snapshot):
         if type(snapshot.get("ok")) is not bool:
             raise ProtocolError(
                 code="response_ok_invalid",
@@ -400,48 +417,49 @@ class Result:
                                 "actual_value": type(diagnostic).__name__},
                 )
         self._response = MappingProxyType(snapshot)
-        public_snapshot = {"error": _project_public_error(snapshot.get("error"))}
-        # The producer has already separated public facts from private evidence.
-        # Keep supplemental diagnostics outside domain payload projections.
-        public_snapshot["diagnostics"] = deepcopy(snapshot.get("diagnostics", []))
-        # Errors have one shared projection. Domain payload projections must
-        # not re-filter its versioned diagnostics or mutation/recovery facts.
-        if model_result_fields and snapshot["ok"]:
-            public_snapshot["payload"] = _project_declared_model_result(
-                snapshot.get("payload"), model_result_fields, hidden_fields
-            )
-        elif model_result_fields:
-            raw_payload = snapshot.get("payload")
-            public_snapshot["payload"] = ({"warnings": deepcopy(raw_payload["warnings"])}
-                                          if isinstance(raw_payload, Mapping) and "warnings" in raw_payload else {})
-        elif long_running:
-            public_snapshot["payload"] = _project_operation_payload(
-                snapshot.get("payload"), hidden_fields
-            )
-        elif voxel_grid_projection or voxel_grid is not None:
-            public_snapshot["payload"] = _project_voxel_grid_payload(
-                snapshot.get("payload")
-            )
-        else:
-            raw_payload = snapshot.get("payload")
-            if isinstance(raw_payload, Mapping):
-                public_snapshot["payload"] = _project_public_value(
-                    {key: item for key, item in raw_payload.items() if key != "warnings"}, hidden_fields)
-                if "warnings" in raw_payload:
-                    public_snapshot["payload"]["warnings"] = deepcopy(raw_payload["warnings"])
-            else:
-                public_snapshot["payload"] = _project_public_value(raw_payload, hidden_fields)
-        self._public_response = MappingProxyType(public_snapshot)
+
+    def _configure_view(self, *, long_running=False, operation=None, artifacts=(), durable_journals=(),
+                        runtime_session=None, voxel_grid=None, rig_bake_context=None,
+                        voxel_grid_projection=False, hidden_fields=frozenset(), model_result_fields=()):
+        hidden_fields = frozenset(hidden_fields)
+        model_result_fields = tuple((name, tuple(path)) for name, path in model_result_fields)
+        if model_result_fields and self.ok:
+            # Keep protocol-error timing while omitting the unread projection.
+            for _ in _select_declared_model_fields(self._response.get("payload"), model_result_fields):
+                pass
+        self._projection_options = (long_running, voxel_grid_projection or voxel_grid is not None,
+                                    hidden_fields, model_result_fields)
         self._artifacts = tuple(artifacts)
         from .artifact import _roles_from_payload
         self._primary_artifact, self._additional_artifacts = _roles_from_payload(
-            snapshot.get("payload"), self._artifacts
+            self._response.get("payload"), self._artifacts
         )
         self._operation = operation
         self._durable_journals = tuple(durable_journals)
         self._runtime_session = runtime_session
         self._voxel_grid = voxel_grid
         self._rig_bake_context = rig_bake_context
+
+    def _rewrap(self, **view_options):
+        """Internal readers share the already isolated, lossless envelope."""
+        view = Result.__new__(Result)
+        view._response = self._response
+        view._configure_view(**view_options)
+        return view
+
+    @classmethod
+    def _from_owned_response(cls, response, **view_options):
+        """SDK-only envelope/header adaptation; nested facts are already owned.
+
+        Callers construct new headers/diagnostics and never mutate borrowed
+        payload nodes. Public construction still snapshots arbitrary input.
+        """
+        if not isinstance(response, Mapping):
+            raise ProtocolError(code="response_envelope_invalid", message="server response must be a mapping")
+        view = cls.__new__(cls)
+        view._set_snapshot(dict(response))
+        view._configure_view(**view_options)
+        return view
 
     @property
     def ok(self) -> bool:
@@ -452,15 +470,30 @@ class Result:
 
     @property
     def payload(self) -> Any:
-        return deepcopy(self._public_response.get("payload"))
+        long_running, voxel_projection, hidden_fields, fields = self._projection_options
+        raw = self._response.get("payload")
+        if fields and self.ok:
+            return _project_declared_model_result(raw, fields, hidden_fields)
+        if fields:
+            return {"warnings": deepcopy(raw["warnings"])} if isinstance(raw, Mapping) and "warnings" in raw else {}
+        if long_running:
+            return _project_operation_payload(raw, hidden_fields)
+        if voxel_projection:
+            return _project_voxel_grid_payload(raw)
+        if not isinstance(raw, Mapping):
+            return _project_public_value(raw, hidden_fields)
+        projected = _project_public_value({key: item for key, item in raw.items() if key != "warnings"}, hidden_fields)
+        if "warnings" in raw:
+            projected["warnings"] = deepcopy(raw["warnings"])
+        return projected
 
     @property
     def error(self) -> Any:
-        return deepcopy(self._public_response.get("error"))
+        return _project_public_error(self._response.get("error"))
 
     @property
     def diagnostics(self) -> list[dict[str, Any]]:
-        return deepcopy(self._public_response["diagnostics"])
+        return deepcopy(self._response.get("diagnostics", []))
 
     @property
     def operation(self) -> "OperationHandle | None":
@@ -498,11 +531,13 @@ class Result:
 
     @property
     def _machine_payload(self) -> Any:
-        return deepcopy(self._response.get("payload"))
+        # SDK-internal borrowed view. Mutating callers explicitly copy the
+        # affected envelope/field; public accessors always return isolated data.
+        return self._response.get("payload")
 
     @property
     def _machine_response(self) -> Mapping[str, Any]:
-        return MappingProxyType(deepcopy(dict(self._response)))
+        return self._response
 
     def raise_for_error(self) -> Result:
         if not self.ok:

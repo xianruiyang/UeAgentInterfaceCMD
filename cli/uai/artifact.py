@@ -166,6 +166,11 @@ def _same_content(source: Path, destination: Path) -> bool:
 
 
 def _from_payload(client: Any, payload: object) -> tuple[ArtifactHandle, ...]:
+    # Typed values are user content, not artifact custody. Use the same
+    # established business-key boundary as public projection; a property may
+    # legitimately contain fields named locator/content_hash/artifact_id.
+    from .result import _BUSINESS_KEYED_MAP_FIELDS
+
     found: list[ArtifactHandle] = []
     locators: set[str] = set()
 
@@ -199,7 +204,11 @@ def _from_payload(client: Any, payload: object) -> tuple[ArtifactHandle, ...]:
                         byte_count=value.get("byte_count"),
                     )
                 )
-            for child in value.values():
+                return
+            for key, child in value.items():
+                if key == "literal" or (isinstance(child, Mapping) and isinstance(key, str)
+                                         and key.casefold() in _BUSINESS_KEYED_MAP_FIELDS):
+                    continue
                 visit(child)
         elif isinstance(value, (list, tuple)):
             for child in value:

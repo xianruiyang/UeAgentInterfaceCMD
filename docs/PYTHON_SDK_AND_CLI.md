@@ -191,6 +191,16 @@ workspace.result.raise_for_error()
 print(workspace.path)
 ```
 
+同一入口默认 `export_mode="committed"`：消费该目标、工作区与 profile 上次成功发布后，已有实际提交证据的累计 HJSON 修改和 UE 联动。
+独立 UE 变化用显式 `export_mode="incremental"` 同步；`export_mode="full"` 完整重建。首次空目录完整初始化。
+领域没有完整提交观察、旧记录缺证或同步未完成时，返回可用诊断与 `workspace_refresh.status="pending"`，不隐式同步外部 UE 状态，不重放原生修改。显式 ordinary incremental/full 仍可按其语义同步。
+成功发布同时更新基线、消费已覆盖记录，失败不消费；导入自动刷新共用此机制。生成写回、联动、数字/别名归一不是新的 HJSON 作者编辑，
+无额外修改时下一次 import、committed 和 ordinary incremental 均不重复识别同一变化。独立工作区、未覆盖和晚到记录不因别处导出而清空。
+`workspace.result.payload.export_mode` / `export_reason` / `consumed_commit_count` 说明本次实际行为。
+Level 按实际组件、Actor 和已知结构/引用依赖观察；其他已接入原生 operation 的领域复用其真实 before/持久读回。完整观察或归因不能成立时报告 warning/pending，不能把“当前完整 World－旧发布基线”当本次变化。局部路径不保证固定耗时或任意未知回调全场景覆盖。
+可选`workspace_format="v2"|"v3"|"v4"`，新空目录默认`/4`；回执返回实际格式。当前开发树的局部目录导入/committed要求资料齐全的同代`/4`，不再自动重建旧完整Source、基线、layout或历史bootstrap。缺项返回`workspace_dataflow_handoff_missing`，诊断给阶段、字段、对象、实际/预期和负责producer；不自动full准备或替用户换目录。显式v2/v3完整输出不表示旧目录局部导入/committed仍兼容。已有作者字节不因失败或full静默覆盖；已提交native保原custody、只合法refresh，不重导。`/3`、`/4`按真实变化文件发布，跨代/并发作者保护仍有效。
+原生应用成功而刷新失败的回执会禁止重放。有效 committed 记录可通过同工作区 export 恢复；缺少可信历史/基线时按诊断用 incremental/full 或新名称恢复，不直接重试同一次 import。
+
 随后通过文件工具直接编辑导出的普通 HJSON。增删属性、节点、连接和结构项不需要
 Python 解析/重写脚本；大量重复生成或计算变换才按需脚本化。文件编辑结束后，新的
 Client/Python 进程可以继续导入，不必重新导出或维持原对象存活：
@@ -204,12 +214,24 @@ result.raise_for_error()
 `open_workspace` 只用同一项目、target 与短 name 恢复目录句柄，不连接服务端、不读隐藏清单、
 不导出或写入目录，因此不会覆盖尚未应用的文件编辑。它的 `workspace.result` 是 `None`，
 不伪造导出成功；目录是否存在、目标是否匹配、基线是否有效由原服务端导入链判定。
+已有项目内目录可传 `open_workspace(target, path="tmp/my-workspace")`，沿同一typed handle、
+导入和恢复职责处理；path为项目相对路径，与非默认name互斥。named导出的便利行为保持。
 
 导入由 SDK 内部推进既有 operation，正常仍返回最终业务 `Result`。传输超时不表示导入未执行；
 取得接受响应中的 operation 后，SDK 保留本次操作 custody，后续超时结果的 `error.recovery_action` 给出 `resume_import:<名称>`。
 使用 `ue.content_graph.resume_import("该名称")` 取得同一导入的最终结果，不重新调用 import 重放修改。
-恢复限于同一 Editor 会话；Editor 重启后先核对实际状态，不将未知结果当成未应用。
+Editor重启后，resume_import先沿原operation owner恢复；内存结果已不可得时，服务端可按原request
+关联原Authoring durable记录并返回typed durable_journals。结果仍可能是unknown，不能把持久读回
+或新Editor可用当成commit成功。以返回handle.inspect取得权威状态，再按它的实际恢复选项处理，
+不手造journal身份、不重放native请求；旧材料无唯一归属时保留unknown和备份。
+失败/pending结果及原operation checkpoint也保留已收到的typed custody，恢复不会改写原始终态收据。
+原生已确认提交而目录同步未成时，仅续同工作区committed刷新；custody文字提示不能代替实际handle。
 首次接受响应本身未取得时没有可用恢复 handle，同样先核对实际状态，不能直接重放。
+
+`ue.asset_durable.discover()` 通过既有 operation owner 只读发现仍活动的持久记录，返回含
+typed `durable_journals` 的 `Result`；它不接管记录、不执行恢复，也不重放请求。先 inspect
+返回的 handle，再依据实际状态选择其恢复动作。发现记录或磁盘读回并不证明原 operation
+已经 commit；无法确认的内存恢复仍保留 unknown。
 
 当前公开命令集合以 C++ 冻结 `FUeAgentImmutableCommandRegistry` 的正式 manifest
 为唯一依据，覆盖 Query discovery、Read/Export、Reference CRUD、
@@ -416,6 +438,12 @@ export 到新目录后继续。已应用后的结果编码失败也使用同一�
 短可读别名；重复名称使用稳定数字后缀，只有跨图歧义才使用 `GraphAlias/NodeAlias`。查询面不向模型公开 GUID、hash、
 cursor 或 opaque internal ID。`more` 是不完整提示；调用方通过缩小业务条件或提高有界上限重查，
 不读取或回写机器 continuation。
+
+读取已知 Level 字段时，在 `content_graph.properties` 的 `input` 中同时传当前公开
+`owners` 和 `fields`，例如 `{"owners":["actors/MyActor/components/MyComponent"],"fields":["bVisible"]}`；
+名称须来自当前公开层级，不用 managed ID 代替。此选择在普通 Level 的属性值捕获前生效；
+`content_graph.items` 保留原身份和 geometry，但不额外展开所有普通属性值。
+省略选择仍沿原完整查询语义；`compound` 只在确需多个 facet 时使用。
 
 `content_graph.diagnostics` 只读取当前已有的原生诊断，不隐式编译、运行或打开资产编辑器。
 返回的 `kind="coverage"` 条目列出实际来源及 `observed/pending/stale/unavailable/not_applicable` 状态；

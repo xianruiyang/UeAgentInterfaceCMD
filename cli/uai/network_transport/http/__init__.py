@@ -3,8 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 import http.client
+import logging
 import math
 import ssl
+import time
 from types import MappingProxyType
 from typing import Any
 from typing import Protocol
@@ -250,30 +252,49 @@ class StdlibHttpExchange:
         if parsed.query:
             target += f"?{parsed.query}"
         phase = "connect"
+        started = time.monotonic()
+        phase_started = started
+        timings: dict[str, float] = {}
+
+        def advance(next_phase: str) -> None:
+            nonlocal phase, phase_started
+            now = time.monotonic()
+            timings[phase] = now - phase_started
+            phase, phase_started = next_phase, now
+
         try:
             connection.connect()
-            phase = "configure_socket"
+            advance("configure_socket")
             if connection.sock is not None:
                 connection.sock.settimeout(self._io_timeout_seconds)
-            phase = "send_request"
+            advance("send_request")
             connection.request(
                 request.method,
                 target,
                 body=request.body if request.body else None,
                 headers=dict(request.headers),
             )
-            phase = "receive_headers"
+            advance("receive_headers")
             response = connection.getresponse()
-            phase = "read_body"
-            return HttpResponse(
+            advance("read_body")
+            result = HttpResponse(
                 status_code=int(response.status),
                 headers=tuple(response.getheaders()),
                 body=response.read(),
             )
+            advance("close")
+            return result
         except Exception as exc:
             raise _exchange_error(exc, phase, request) from exc
         finally:
             connection.close()
+            advance("finished")
+            # Receive-headers includes server execution/dispatch. These phases
+            # partition one exchange; they must not be added to server time.
+            logging.getLogger(__name__).debug(
+                "uai http exchange total=%.6f phases=%s",
+                time.monotonic() - started, timings,
+            )
 
     def close(self) -> None:
         self._closed = True

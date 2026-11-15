@@ -30,6 +30,7 @@ class AiCommands:
         query: str | object = OMITTED,
         parent: str | object = OMITTED,
         attachment_kind: str | object = OMITTED,
+        target_path: str | object = OMITTED,
         graph_owner: str | object = OMITTED,
         describe: dict[str, Any] | object = OMITTED,
     ):
@@ -41,6 +42,8 @@ class AiCommands:
             params["parent"] = parent
         if attachment_kind is not OMITTED:
             params["attachment_kind"] = attachment_kind
+        if target_path is not OMITTED:
+            params["target_path"] = target_path
         if graph_owner is not OMITTED:
             params["graph_owner"] = graph_owner
         if describe is not OMITTED:
@@ -1047,6 +1050,8 @@ class ContentGraphCommands:
         workspace_path: str,
         *,
         profile_id: str | object = OMITTED,
+        export_mode: str | object = OMITTED,
+        workspace_format: str | object = OMITTED,
         source: dict[str, Any] | object = OMITTED,
     ):
         params: dict[str, Any] = {}
@@ -1054,6 +1059,10 @@ class ContentGraphCommands:
         params["workspace_path"] = workspace_path
         if profile_id is not OMITTED:
             params["profile_id"] = profile_id
+        if export_mode is not OMITTED:
+            params["export_mode"] = export_mode
+        if workspace_format is not OMITTED:
+            params["workspace_format"] = workspace_format
         if source is not OMITTED:
             params["source"] = source
         return self._client.execute(
@@ -4327,7 +4336,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
     (
         CommandBinding(
             command_id="ai.behavior.candidates",
-            binding_hash="sha256:fd2ef5d289ef5fb3841e4b3bd16d78eced6d7e21779680e9a00e05c11c7f88e5",
+            binding_hash="sha256:a2f5506794dd4a45cb5a47736e2864c656d5a4602dcdb15808f5fc1bb6dc8c56",
             namespace="ai",
             method="behavior_candidates",
             parameters=(
@@ -4351,6 +4360,12 @@ _BINDING_CATALOG = CommandBindingCatalog(
                 ),
                 CommandParameterBinding(
                     name="attachment_kind",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="target_path",
                     wire_type="string",
                     required=False,
                     nullable=False,
@@ -7858,7 +7873,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="content_graph.export_workspace",
-            binding_hash="sha256:9f3cda6a3027aa429d4daaa7e4e0c40312fc5a09e8db9dfaf4dfb371095a6a60",
+            binding_hash="sha256:19c9fcbb3662a358fcb9ca758f096dd1c8015df85536c3c601963af5f591df90",
             namespace="content_graph",
             method="export_workspace",
             parameters=(
@@ -7879,6 +7894,20 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="string",
                     required=False,
                     nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="export_mode",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                    schema_json='{"default":"committed","enum":["committed","incremental","full"]}',
+                ),
+                CommandParameterBinding(
+                    name="workspace_format",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                    schema_json='{"enum":["v2","v3","v4"]}',
                 ),
                 CommandParameterBinding(
                     name="source",

@@ -33,6 +33,36 @@ def _response(*, ok: bool) -> dict[str, object]:
 
 
 class ResultErrorContractTests(unittest.TestCase):
+    def test_recovery_custody_uses_declared_envelopes_not_business_values(self) -> None:
+        from uai.asset_durable import _collect_journal_ids
+
+        business = _response(ok=False)
+        business["payload"] = {
+            "durable_journals": [{"journal_id": "accepted"}],
+            "values": {"journal_id": "user-value"},
+            "properties": {"Receipt": {"literal": {"journal_id": "literal-value"}}},
+        }
+        envelope = _response(ok=True)
+        envelope["payload"] = {"latest_signal": {"payload": business},
+                               "durability": [{"journal_id": "recovery"}],
+                               "durable_journals": [{"journal_id": "accepted"}]}
+        self.assertEqual(_collect_journal_ids(envelope), ("accepted", "recovery"))
+        self.assertEqual(_collect_journal_ids({"schema": "uai.asset_durable.journal_inspection.v1",
+                                               "journal_id": "inspected"}), ("inspected",))
+
+    def test_artifact_custody_does_not_search_typed_business_content(self) -> None:
+        from pathlib import Path
+        from uai.artifact import _from_payload
+
+        descriptor = {"locator": str(Path(__file__).resolve().with_suffix(".png")),
+                      "artifact_id": "published", "byte_count": 12}
+        handles = _from_payload(None, {"captures": [{"artifact_ref": descriptor}],
+                                      "entries": [{"artifact_ref": {**descriptor, "locator": descriptor["locator"] + ".second"}}],
+                                      "values": {"UserReference": descriptor},
+                                      "literal": {"Preview": descriptor}})
+        self.assertEqual(len(handles), 2)
+        self.assertEqual(handles[0].byte_count, 12)
+
     def _uai(self):
         return importlib.import_module("uai")
 
@@ -40,6 +70,30 @@ class ResultErrorContractTests(unittest.TestCase):
         value = getattr(self._uai(), name, None)
         self.assertIsNotNone(value, f"public_uai_symbol_missing:{name}")
         return value
+
+    def test_shared_sdk_views_keep_public_input_and_getters_isolated(self) -> None:
+        result_type = self._require("Result")
+        raw = _response(ok=True)
+        raw["payload"] = {"entries": [{"values": {"Intensity": [100]}}], "evidence_id": "private"}
+        raw["diagnostics"] = [{"code": "notice", "related": ["A"]}]
+        result = result_type(raw)
+        view = result._rewrap(model_result_fields=(("entries", ("entries",)),))
+        raw["payload"]["entries"][0]["values"]["Intensity"][0] = 200
+        raw["diagnostics"][0]["related"].append("B")
+        projected = view.payload
+        projected["entries"][0]["values"]["Intensity"][0] = 300
+        diagnostic = view.diagnostics
+        diagnostic[0]["related"].append("C")
+        self.assertEqual(result.payload["entries"][0]["values"]["Intensity"], [100])
+        self.assertEqual(view.payload["entries"][0]["values"]["Intensity"], [100])
+        self.assertEqual(view.diagnostics, [{"code": "notice", "related": ["A"]}])
+        self.assertNotIn("evidence_id", view.payload)
+
+    def test_shared_sdk_view_validates_missing_declared_field_before_payload_read(self) -> None:
+        result = self._require("Result")(_response(ok=True))
+        with self.assertRaises(self._require("ProtocolError")) as caught:
+            result._rewrap(model_result_fields=(("entries", ("missing",)),))
+        self.assertEqual(caught.exception.code, "model_result_field_missing")
 
     def test_layered_errors_are_available_from_root(self) -> None:
         base = self._require("Error")

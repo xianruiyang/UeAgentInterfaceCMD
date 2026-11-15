@@ -78,6 +78,14 @@ initial `categories`; do not construct machine candidate IDs. Deleting a parent
 also removes its unchanged owned children. Explicit child edits must retain a
 surviving parent; they are not silently discarded.
 
+`client.ai.behavior_candidates(target, attachment_kind="definition_data")`
+lists data structs for the definition. Supply the exported slot as `parent` to
+list structs at that slot. The response can contain an empty `names` array.
+A named `describe` in the `behavior` placement checks loaded and unloaded class
+constraints. Creation checks the same class on the actual destination element.
+A list requiring the future element's dynamic restrictions reports
+`candidate_catalog_incomplete`.
+
 For a SlotLinkAnnotation row, set `linked_slot` to an exported slot name or the
 key of a new slot in the same import. Use `""` or `null` to clear it. Do not write
 native slot IDs or indices. The link belongs in the structure row; the old empty
@@ -320,6 +328,17 @@ Select the intended nodes before requesting their pin interfaces; binding items
 and other item kinds do not acquire graph-node fields.
 The SDK roundtrip and first query after Editor restart preserve the disabled test
 and edited properties. These observations cover the ActorsOfClass/Distance slice.
+For a StateTree node menu, pass a captured state alias as `parent` and its placement
+as `attachment_kind` (`task`, `single_task`, `enter_condition` or `consideration`).
+Use a transition alias for `transition_condition`. Omit the parent for `evaluator`
+and `global_task`. The native schema can produce an empty menu. For a property
+function, pass `attachment_kind="property_function"`, the receiving item's
+`parent` alias, and a relative `target_path` such as `Duration`. With a
+translated or shared name, use `describe={"name": name}` and its `choose`
+response to select the type or output. Use that output as the binding's
+`source_path`. An unscoped query combines the asset's available placements and
+fixed structural items. Existing readable direct selectors remain available.
+
 StateTree uses `workspace = client.content_graph.export_workspace(...)`
 and `workspace.import_changes()` for structure and property editing.
 The server owns capture, identity resolution and the Reflection

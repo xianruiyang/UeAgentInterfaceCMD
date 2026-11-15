@@ -27,7 +27,7 @@ from .uai_client import Client
 from .command_metadata import describe_command
 
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "__version__",

@@ -554,8 +554,20 @@ replace only `ConstraintActor1.value` with the returned `new_actor_ref` string,
 keeping its `object_ref` type/definition. Query values can display `{path: ...}`;
 the HJSON authored value uses the exported string form. For a component reference,
 obtain the actual component's `object_ref` and respect the property's required
-class; an Actor path cannot substitute for a component path. New generated alias
-numbers can change after membership edits without changing native object identity.
+class; an Actor path cannot substitute for a component path. Existing workspace
+aliases stay bound to retained units when membership changes; a separate fresh
+workspace can choose different aliases for the same native object.
+
+Actor attachment is a separate relation. Query the chosen parent with
+`content_graph.items(target=target, input={"containers": ["actors"],
+"items": ["NewPrimary"], "fields": ["name", "managed_id"]})` and copy the
+returned non-empty `managed_id` into the child's exported
+`General.level_actor.value.attachment.parent_managed_id`. The query reports
+existing managed ownership; it does not assign an ID or make that field editable.
+An Actor without managed ownership returns an empty string and is not a valid
+new parent through this contract. Preserve `socket_name` and the other exported
+fields. Setting the child's `parent_managed_id` to an empty string still detaches
+it. Do not substitute an Actor label, hierarchy key, or `object_ref` for this ID.
 
 Explicitly rebind known relationships before or in the supported same-world
 removal import; otherwise native deletion may leave null/unresolved consumers.

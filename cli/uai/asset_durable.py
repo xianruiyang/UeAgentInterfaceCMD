@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from copy import deepcopy
 from typing import Any, TYPE_CHECKING
 import uuid
 
@@ -82,22 +81,44 @@ class DurableJournalHandle:
 
 
 def _collect_journal_ids(value: object) -> tuple[str, ...]:
-    found: list[str] = []
+    """Read custody from its protocol owners, never arbitrary business values.
 
-    def visit(item: object) -> None:
+    The command codec publishes failure custody in durable_journals as well.
+    Deferred command replies are envelopes in latest_signal.payload; native
+    transaction/recovery receipts expose their same owner under durability.
+    """
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def add(item: object) -> None:
+        if not isinstance(item, Mapping):
+            return
+        journal_id = item.get("journal_id")
+        if isinstance(journal_id, str) and journal_id.strip() and journal_id not in seen:
+            seen.add(journal_id)
+            found.append(journal_id)
+
+    def receipt(item: object) -> None:
         if isinstance(item, Mapping):
-            journal_id = item.get("journal_id")
-            if (
-                isinstance(journal_id, str)
-                and journal_id.strip()
-                and journal_id not in found
-            ):
-                found.append(journal_id)
-            for child in item.values():
-                visit(child)
+            add(item)
         elif isinstance(item, (list, tuple)):
             for child in item:
-                visit(child)
+                add(child)
+
+    def visit(item: object) -> None:
+        if not isinstance(item, Mapping):
+            return
+        if item.get("schema") == "uai.asset_durable.journal_inspection.v1":
+            add(item)
+        receipt(item.get("durable_journals"))
+        receipt(item.get("durability"))
+        # The public command envelope and long-running snapshot have explicit
+        # payload edges. No values/properties/diagnostic tree is searched.
+        if type(item.get("ok")) is bool:
+            visit(item.get("payload"))
+        signal = item.get("latest_signal")
+        if isinstance(signal, Mapping):
+            visit(signal.get("payload"))
 
     visit(value)
     return tuple(found)
@@ -120,11 +141,19 @@ class AssetDurableNamespace:
             )
         return handles
 
+    def discover(self) -> "Result":
+        """Read retained authoring recovery custody through the existing owner.
+
+        Does not acquire operations, write local checkpoints, reconcile journals
+        or replay native work. Inspect returned durable_journals explicitly.
+        """
+        return self._client._execute_operation_lifecycle("operation.discover", {})
+
 
 def _from_payload(client: Any, payload: object) -> tuple[DurableJournalHandle, ...]:
     return tuple(
         DurableJournalHandle(client, journal_id)
-        for journal_id in _collect_journal_ids(deepcopy(payload))
+        for journal_id in _collect_journal_ids(payload)
     )
 
 

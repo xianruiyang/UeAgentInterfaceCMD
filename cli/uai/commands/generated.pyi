@@ -15,6 +15,7 @@ class AiCommands:
         query: str = ...,
         parent: str = ...,
         attachment_kind: str = ...,
+        target_path: str = ...,
         graph_owner: str = ...,
         describe: dict[str, Any] = ...,
     ) -> Any: ...

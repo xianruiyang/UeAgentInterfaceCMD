@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
+import logging
 import re
+import time
 from typing import Protocol, runtime_checkable
 import uuid
 
@@ -233,6 +235,7 @@ class Client(GeneratedClientBindingsMixin):
                 code="command_params_invalid",
                 message="command params must be an object",
             )
+        send_started = time.monotonic()
         snapshot = deepcopy(dict(params))
         if any(not isinstance(key, str) for key in snapshot):
             raise UsageError(
@@ -244,6 +247,7 @@ class Client(GeneratedClientBindingsMixin):
         recovery = (self.operation._begin_request(command_id, request_id, snapshot)
                     if binding is not None and binding.supports_operation_recovery else None)
         try:
+            invoke_started = time.monotonic()
             result = self._protocol_client.invoke(
                 command_id=command_id,
                 command_binding_hash=contract_hash,
@@ -251,10 +255,16 @@ class Client(GeneratedClientBindingsMixin):
                 correlation_id=f"corr-{uuid.uuid4()}",
                 request_id=request_id,
             )
+            invoke_finished = time.monotonic()
             wrapped = self._wrap_result(command_id, result,
                                         allow_operation_handle=allow_operation_handle or recovery is not None)
             if recovery is not None:
                 self.operation._accept_result(*recovery, wrapped)
+            if command_id.startswith("operation.") or command_id == "content_graph.import_workspace":
+                logging.getLogger(__name__).debug(
+                    "uai exact_send command=%s prepare=%.6f invoke=%.6f accept=%.6f total=%.6f",
+                    command_id, invoke_started - send_started, invoke_finished - invoke_started,
+                    time.monotonic() - invoke_finished, time.monotonic() - send_started)
             return wrapped
         except BaseException as error:
             if recovery is not None and isinstance(getattr(error, "diagnostic", None), dict):
@@ -279,7 +289,7 @@ class Client(GeneratedClientBindingsMixin):
             if binding is not None
             else ()
         )
-        durable_journals = _durable_from_payload(self, payload)
+        durable_journals = _durable_from_payload(self, result._machine_response)
         artifacts = _artifacts_from_payload(self, payload)
         if (
             allow_operation_handle
@@ -294,8 +304,7 @@ class Client(GeneratedClientBindingsMixin):
             runtime_session = _from_operation_payload(self, payload)
             if runtime_session is not None:
                 operation._set_runtime_session(runtime_session)
-            return Result(
-                result._machine_response,
+            return result._rewrap(
                 long_running=True,
                 operation=operation,
                 artifacts=artifacts,
@@ -307,8 +316,7 @@ class Client(GeneratedClientBindingsMixin):
         if command_id == "rig.control.bake.context":
             from ..rig_bake import RigBakeContextHandle
             handle = RigBakeContextHandle(self, payload) if result.ok and isinstance(payload, Mapping) else None
-            return Result(
-                result._machine_response,
+            return result._rewrap(
                 artifacts=artifacts,
                 durable_journals=durable_journals,
                 rig_bake_context=handle,
@@ -321,8 +329,7 @@ class Client(GeneratedClientBindingsMixin):
                 if result.ok and isinstance(payload, Mapping)
                 else None
             )
-            return Result(
-                result._machine_response,
+            return result._rewrap(
                 durable_journals=durable_journals,
                 artifacts=artifacts,
                 voxel_grid=handle,
@@ -330,8 +337,7 @@ class Client(GeneratedClientBindingsMixin):
                 hidden_fields=hidden_fields,
                 model_result_fields=model_result_fields,
             )
-        return Result(
-            result._machine_response,
+        return result._rewrap(
             artifacts=artifacts,
             durable_journals=durable_journals,
             hidden_fields=hidden_fields,
@@ -358,8 +364,7 @@ class Client(GeneratedClientBindingsMixin):
             params,
             contract_hash=binding.binding_hash,
         )
-        return Result(
-            result._machine_response,
+        return result._rewrap(
             artifacts=result.artifacts,
             voxel_grid=handle,
         )
@@ -387,11 +392,11 @@ class Client(GeneratedClientBindingsMixin):
             contract_hash=binding.binding_hash,
             allow_operation_handle=False,
         )
-        return Result(
-            result._machine_response,
+        return result._rewrap(
             artifacts=result.artifacts,
             long_running=True,
             operation=result.operation,
+            durable_journals=result.durable_journals,
         )
 
     def _execute_runtime_scenario(
@@ -421,8 +426,7 @@ class Client(GeneratedClientBindingsMixin):
         if result.operation is not None:
             result.operation._set_runtime_session(session)
         session._update_from_payload(result._machine_payload)
-        return Result(
-            result._machine_response,
+        return result._rewrap(
             artifacts=result.artifacts,
             long_running=True,
             operation=result.operation,
@@ -442,8 +446,7 @@ class Client(GeneratedClientBindingsMixin):
             contract_hash=binding.binding_hash,
             allow_operation_handle=False,
         )
-        return Result(
-            result._machine_response,
+        return result._rewrap(
             artifacts=result.artifacts,
             durable_journals=(handle,),
         )
@@ -472,6 +475,8 @@ class Client(GeneratedClientBindingsMixin):
         *,
         profile_id=OMITTED,
         source=OMITTED,
+        export_mode=OMITTED,
+        workspace_format=OMITTED,
     ):
         binding = self._binding_catalog.find("content_graph.export_workspace")
         if binding is None or binding.status not in {"active", "dormant"}:
@@ -484,6 +489,10 @@ class Client(GeneratedClientBindingsMixin):
             params["profile_id"] = profile_id
         if source is not OMITTED:
             params["source"] = source
+        if export_mode is not OMITTED:
+            params["export_mode"] = export_mode
+        if workspace_format is not OMITTED:
+            params["workspace_format"] = workspace_format
         return self._send_exact(
             binding.command_id,
             params,

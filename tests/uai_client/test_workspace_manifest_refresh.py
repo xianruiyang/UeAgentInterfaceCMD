@@ -7,6 +7,7 @@ import pytest
 from uai.workspace import ContentGraphNamespace, HjsonWorkspaceHandle
 from uai.local_paths import resolve_project_relative
 from uai.errors import UsageError
+from uai.commands import OMITTED
 
 
 class _Connection:
@@ -19,7 +20,8 @@ class _Client:
         self._connection = _Connection(source_path)
         self.calls: list[tuple[str, dict[str, object]]] = []
 
-    def _import_hjson_workspace(self, target, source):
+    def _import_hjson_workspace(self, target, source, *, analysis_ref=OMITTED):
+        assert analysis_ref is OMITTED
         self.calls.append((target, source))
         return "imported"
 
@@ -107,7 +109,8 @@ def test_import_changes_preserves_manifest_with_multiple_units_in_one_document(
     }
 
 
-def test_open_existing_workspace_preserves_external_edits_across_clients(tmp_path: Path) -> None:
+@pytest.mark.parametrize("opening", ["name", "path"])
+def test_open_existing_workspace_preserves_external_edits_across_clients(tmp_path: Path, opening: str) -> None:
     manifest = b"opaque server-owned manifest; not parsed by SDK"
     original, workspace, _ = _handle(tmp_path, manifest)
     document = workspace / "properties.hjson"
@@ -115,7 +118,7 @@ def test_open_existing_workspace_preserves_external_edits_across_clients(tmp_pat
     document.write_bytes(edited)
     fresh_client = _Client(original._connection.source_path)
     reopened = ContentGraphNamespace(fresh_client, object()).open_workspace(
-        "/Game/Test/Asset.Asset", name="sample"
+        "/Game/Test/Asset.Asset", **({"name": "sample"} if opening == "name" else {"path": "tmp/uai-workspaces/sample"})
     )
     assert reopened.result is None
     assert fresh_client.calls == []

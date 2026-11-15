@@ -14,6 +14,10 @@ Adapter 之外直接操作 HTTP。
 选择匹配的 Plugin/CMD 版本，再运行本版本的 `sdk_environment.py install`。旧 `uai_core`、旧 exe 和连接模板
 不作为当前 SDK 的兼容入口；独立 Connection TOML 仍是受支持的显式连接方式。
 
+SDK/CLI 0.5.0 配套 Plugin 0.4.0，包含当前 HJSON 发布模式、工作区格式与操作恢复的客户端支持。
+本版以减少公共编辑链重复计算、捕获和输出为主，完整组合与限制见
+[2026-11-15 发行说明](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.11.15/docs/releases/2026-11-15.md)。
+
 Python 调用只导入 `uai`，本地项目自动连接，独立连接也可使用 Connection TOML：
 
 ```python
