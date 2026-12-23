@@ -1,6 +1,14 @@
 # T17 Material domain SDK
 
-## Missing-root initialization
+## Material drafts
+
+Use `client.asset.open(at=package)` to edit a saved Material, Material Function, Material Layer, Material Layer Blend, or Material Instance Constant. For a new asset, use the factory selection returned by `client.asset.find(at={"folder": folder}, want="addable", template=True)`. A new Material Instance takes a material interface in `create.inputs.parent`. Opening a creation draft leaves the destination package empty. Commit the draft to create the asset with its native defaults.
+
+Edit root properties in `material.hjson`. A graph asset also exposes `graph.hjson`. For an expression or project function, query `["nodes"]` with `want="addable"` and `template=True`, then insert the returned `entry` at `into`. An input's `from` field takes a single object with `node` and `pin`. Read the function call's named inputs and outputs from its saved graph. For a material instance, `parameters` contains effective values and `authored_override`. Clearing an override restores the inherited value.
+
+Check the edited drafts with `client.asset.apply(drafts=roots, mode="check")`. Commit with `client.asset.apply(drafts=roots)`. A Blueprint component can reference a material created in the same call. For a StaticMeshComponent, choose a StaticMesh with the desired slot and place the new material's package path at that index in `Rendering.OverrideMaterials.value`. Reopen both assets and query the material connection and component slot with `source="ue"`.
+
+## Existing inline initialization contract
 
 Submit a complete document through `client.content_graph.import_inline(target, document)`.
 For destination `/Game/Example/M_New.M_New`:
@@ -97,7 +105,7 @@ expressions, compiles, saves, reloads and reads back. Native object identity rem
 machine-side.
 
 Read the resulting node with
-`client.content_graph.items(target, input={"items": [node_alias], "fields": ["name", "material_function", "pin_interface"]})`
+`client.content_graph.compound(target, input={"section": "items", "options": {"items": [node_alias], "fields": ["name", "material_function", "pin_interface"]}})`
 for a function-call node, using its alias from the fresh ordinary export.
 Check `result.ok` before reading the payload. `material_function` identifies the
 actual assigned function asset; `pin_interface.pins[].alias` gives the current

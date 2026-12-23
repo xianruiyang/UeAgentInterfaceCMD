@@ -14,9 +14,10 @@ Adapter 之外直接操作 HTTP。
 选择匹配的 Plugin/CMD 版本，再运行本版本的 `sdk_environment.py install`。旧 `uai_core`、旧 exe 和连接模板
 不作为当前 SDK 的兼容入口；独立 Connection TOML 仍是受支持的显式连接方式。
 
-SDK/CLI 0.5.0 配套 Plugin 0.4.0，包含当前 HJSON 发布模式、工作区格式与操作恢复的客户端支持。
-本版以减少公共编辑链重复计算、捕获和输出为主，完整组合与限制见
-[2026-11-15 发行说明](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.11.15/docs/releases/2026-11-15.md)。
+**SDK / CLI 0.6.0** 配套 Plugin 0.5.0。使用 `asset.find` 查询、`asset.open` 打开 HJSON 草稿，
+再用 `asset.apply` 校验或提交。逐骨动作辅助层 `uai.motion` 需要 `install --with-animation`。
+用 `uai.video` 在本地录制和对比 MP4 时需要 FFmpeg 和 FFprobe。
+见 [发行说明与动画示例](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.23/docs/releases/2026-12-23.md)。
 
 Python 调用只导入 `uai`，本地项目自动连接，独立连接也可使用 Connection TOML：
 
@@ -24,7 +25,8 @@ Python 调用只导入 `uai`，本地项目自动连接，独立连接也可使�
 import uai
 
 with uai.connect_project() as client:
-    result = client.execute("namespace.command", {"name": "value"})
+    result = client.project.summary()
+    result.raise_for_error()
 ```
 
 CLI 与 SDK 共用 Client、Protocol 和 Transport，只提供连接检查与单指令转发：

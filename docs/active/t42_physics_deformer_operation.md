@@ -1,13 +1,13 @@
 # Physics and deformer commands through the default SDK
 
+Create Mesh Deformer Collection from its folder factory and Optimus Deformer with `create.inputs.skeletal_mesh`. Open the creation draft and commit with `asset.apply`. Simulation, training input checks and evaluation retain their native operations.
+
 Start with command search and usage for current named SDK methods, parameters
 and failure behavior. Compatibility registrations do not imply a named method.
 
 Default named methods:
 
 ```python
-client.animation.deformer_graph_asset_create(...)
-client.animation.mesh_deformer_collection_asset_create(...)
 client.deformer.evaluation_sample(...)
 client.deformer.geometry_sample(...)
 client.deformer.training_inputs_validate(...)

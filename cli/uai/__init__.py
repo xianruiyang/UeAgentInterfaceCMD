@@ -25,15 +25,17 @@ from .voxel_grid import VoxelGridHandle
 from .rig_bake import RigBakeContextHandle
 from .uai_client import Client
 from .command_metadata import describe_command
+from . import video
 
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "__version__",
     "connect",
     "connect_project",
     "describe_command",
+    "video",
     "Client",
     "Result",
     "OperationHandle",

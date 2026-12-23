@@ -4,11 +4,44 @@ import argparse
 from collections.abc import Sequence
 import json
 from pathlib import Path
+import re
 import sys
 
 import uai
 from uai.commands import _BINDING_CATALOG
 from .model_output import json_output, render_output
+
+
+_GENERATED_LEVEL_ACTOR_ID = re.compile(r"semantic-[0-9a-f]{20}(?:-(?:[2-9]|[1-9][0-9]+))?")
+
+
+def _is_generated_level_actor_id(value: object) -> bool:
+    return isinstance(value, str) and _GENERATED_LEVEL_ACTOR_ID.fullmatch(value) is not None
+
+
+def _level_actor_display(payload, *, compound: bool):
+    if not isinstance(payload, dict):
+        return payload
+    section = payload.get("sections") if compound else payload
+    key = "items" if compound else "entries"
+    if not isinstance(section, dict) or not isinstance(section.get(key), list):
+        return payload
+    entries = []
+    for row in section[key]:
+        if (not isinstance(row, dict) or row.get("kind") != "actor"
+                or row.get("container") != "actors" or not row.get("object_ref")):
+            entries.append(row)
+            continue
+        actor = row.copy()
+        if _is_generated_level_actor_id(actor.get("managed_id")):
+            del actor["managed_id"]
+        attachment = actor.get("attachment")
+        if (isinstance(attachment, dict) and attachment.get("parent_object_ref")
+                and _is_generated_level_actor_id(attachment.get("parent_managed_id"))):
+            actor["attachment"] = {key: value for key, value in attachment.items() if key != "parent_managed_id"}
+        entries.append(actor)
+    projected = {**section, key: entries}
+    return {**payload, "sections": projected} if compound else projected
 
 
 def _configure_cli_streams() -> None:
@@ -176,6 +209,12 @@ def _run_exec(args) -> int:
             result = error.result
     value = _result_value(result)
     display_value = value
+    if result.ok and args.format == "compact" and args.command_id in {"content_graph.items", "content_graph.compound"}:
+        query = params.get("input", {})
+        options = query["options"] if query.get("section") == "items" else query
+        if not options.get("fields") and not params.get("projection"):
+            model_payload = _level_actor_display(value["payload"], compound=args.command_id == "content_graph.compound")
+            display_value = {**value, "payload": model_payload}
     if result.ok and args.format == "compact" and args.command_id == "query.command.usage":
         required_params = {}
         for command in params.get("commands", []):

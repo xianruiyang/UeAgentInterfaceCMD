@@ -1,22 +1,6 @@
 # Material commands through the default SDK
 
-For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
-The normal SDK methods are:
-
-```python
-client.material_instance.asset_create(...)
-```
-
-The exact CLI uses ueagentinterfacecmd with the current command name and one
-JSON parameter object. No task-specific generated projection remains active.
-
-Material creation uses `asset.factory.candidates` followed by
-`asset.object.create`. Material and material-instance authoring then use
-`content_graph.export_workspace` / `content_graph.import_workspace`; the old
-typed material-create and instance-parameter apply identities are internal
-operation kinds rather than public SDK commands. Material-instance creation
-remains public until the common factory path can reproduce its required native
-initialization.
+Find the Material or Material Instance factory in the destination folder. Supply `create.inputs.parent` for a material instance, open the draft at the destination package and commit with `asset.apply`. The parent determines the available parameters and inherited values. Use the Material palette prototype lookup for a candidate's native fields.
 
 Invalid class, parameter, parent, or stale internal state fails
 before mutation. Unknown post-write state requires reconciliation. Cleanup

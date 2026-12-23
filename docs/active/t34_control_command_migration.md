@@ -93,10 +93,31 @@ See the [PIE runtime scenario contract](../../../Plugins/UeAgentInterface/docs/c
 for lifecycle, step and recovery semantics.
 
 `client.operation.plan_execute` preflights a bounded plan and routes exact
-`public_command`, `editor_console`, or `transaction_history` steps. Public
-command steps require an internal contract metadata. Undo/redo steps require
+`public_command`, `editor_console`, or `transaction_history` steps. The dispatcher
+looks up each public command's binding in the registry. Undo/redo steps require
 the observed transaction revision. Mixed plans declare `best_effort`; the
 atomic mode is restricted to a single transaction-history mutation.
+
+For a route with known sample positions, submit the existing query parameters
+in a single call. Use a nonempty list and give every sample a unique step ID.
+
+```python
+samples = [("foot", "world.ray_trace", ray_input),
+           ("clearance", "world.capsule_sweep", sweep_input)]
+steps = [{"step_id": name, "kind": "public_command", "action": "execute",
+          "subject_ref": command, "policy_id": "policy:public-command:exact/v1",
+          "parameters": {"input": parameters}}
+         for name, command, parameters in samples]
+result = client.operation.plan_execute(steps, "stop", "best_effort")
+result.raise_for_error()
+hits_by_sample = [step["payload"] for step in result.payload["steps"]]
+```
+
+The plan checks step identities and policies before execution. Once execution
+starts, `stop` returns the steps through the first failed query. `continue`
+attempts the remaining steps in order. A failed plan can carry partial results
+in `result.payload["steps"]`; inspect those before calling `raise_for_error()` if
+the caller needs the earlier hits.
 
 The generic and CLI forms use the identical generated binding:
 

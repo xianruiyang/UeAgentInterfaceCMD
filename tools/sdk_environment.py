@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ENV = ROOT / '.venv-sdk'
 MARKER = ENV / '.uai-sdk-environment.json'
 IDENTITY = {'owner': 'ueagentinterfacecmd.sdk_environment', 'source': str(ROOT)}
+AUTHORING_MODULES = ('uai', 'hjson', 'yaml')
+ANIMATION_MODULES = ('numpy', 'scipy')
 CLI_NAME = 'ueagentinterfacecmd'
 CLI_BIN = Path.home() / '.local' / 'bin'
 
@@ -181,7 +183,8 @@ def install_environment(args) -> int:
             code = prepare_installer_proxy(args)
             if code:
                 raise InstallFailure(code)
-            command = ['-m', 'pip', 'install', '--editable', f'{ROOT}[authoring]']
+            extras = 'authoring,animation' if args.with_animation else 'authoring'
+            command = ['-m', 'pip', 'install', '--editable', f'{ROOT}[{extras}]']
             if args.find_links:
                 command.extend(['--find-links', str(args.find_links.resolve())])
             if args.no_index:
@@ -189,7 +192,11 @@ def install_environment(args) -> int:
             code = run_python(command)
             if code:
                 raise InstallFailure(code)
-            code = run_python(['-c', 'import uai,hjson; print("SDK authoring environment ready")'])
+            required_imports = AUTHORING_MODULES
+            if args.with_animation:
+                required_imports += ANIMATION_MODULES
+            import_check = f'import {", ".join(required_imports)}; print("SDK authoring environment ready")'
+            code = run_python(['-c', import_check])
             if code:
                 raise InstallFailure(code)
             cli_started = True
@@ -229,9 +236,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
     install = commands.add_parser('install', help='Install/update SDK, authoring dependencies and the user CLI explicitly')
+    install.add_argument('--with-animation', action='store_true', help='Include optional NumPy and SciPy dependencies')
     install.add_argument('--find-links', type=Path, help='Wheel directory for prepared/offline installation')
     install.add_argument('--no-index', action='store_true', help='Do not query package indexes; use prepared wheels')
-    commands.add_parser('status', help='Check imports without contacting UE or a package index')
+    commands.add_parser('status', help='Check SDK and authoring imports and report optional animation packages')
     commands.add_parser('uninstall', help='Remove this installation\'s user CLI and tool-owned environment')
     run = commands.add_parser('run', help='Run Python arguments in the installed environment; never installs')
     run.add_argument('python_args', nargs=argparse.REMAINDER)
@@ -258,7 +266,22 @@ def main() -> int:
         print(f'CLI: {destination}; owned={owned_launcher(destination, registration) and registration.get("source") == str(ROOT)}', flush=True)
         print(f'PATH command: {shutil.which(CLI_NAME) or "not found"}', flush=True)
         print(f'Python: {interpreter()}', flush=True)
-        return run_python(['-c', 'import sys,uai,hjson; print("ready"); print(sys.executable); print(uai.__file__)'])
+        status_script = f'import {", ".join(AUTHORING_MODULES)}\n' + '''\
+import sys
+from importlib.metadata import PackageNotFoundError, version
+
+print("ready")
+print(sys.executable)
+print(uai.__file__)
+print(f"PyYAML: {yaml.__version__} (authoring dependency)")
+for name in sys.argv[1:]:
+    try:
+        installed = version(name)
+    except PackageNotFoundError:
+        installed = "missing"
+    print(f"{name}: {installed} (optional animation dependency)")
+'''
+        return run_python(['-c', status_script, *ANIMATION_MODULES])
     if args.action == 'cli':
         cli_args = args.cli_args[1:] if args.cli_args[:1] == ['--'] else args.cli_args
         return run_python(['-m', 'uai_cli', *cli_args])

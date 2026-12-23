@@ -20,53 +20,12 @@ class AiCommands:
         describe: dict[str, Any] = ...,
     ) -> Any: ...
 
-    def behavior_tree_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ) -> Any: ...
-
-    def blackboard_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ) -> Any: ...
-
-    def eqs_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ) -> Any: ...
-
-    def smart_object_definition_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ) -> Any: ...
-
-    def state_tree_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ) -> Any: ...
-
 class AnimationCommands:
 
     def anim_blueprint_layer_interface_asset_create(
         self,
         asset_name: str,
         package_path: str,
-    ) -> Any: ...
-
-    def blend_space_asset_create(
-        self,
-        asset_name: str,
-        *,
-        axes: list[Any] = ...,
-        dimension: int,
-        package_path: str,
-        samples: list[Any] = ...,
-        skeleton_ref: str,
     ) -> Any: ...
 
     def blend_space_sample(
@@ -91,13 +50,6 @@ class AnimationCommands:
         package_path: str,
     ) -> Any: ...
 
-    def deformer_graph_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        skeletal_mesh_ref: str,
-    ) -> Any: ...
-
     def ik_probe_candidate_apply(
         self,
         target: str,
@@ -107,32 +59,11 @@ class AnimationCommands:
         projection: dict[str, Any] = ...,
     ) -> Any: ...
 
-    def ik_retargeter_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        source_ik_rig_ref: str,
-        target_ik_rig_ref: str,
-    ) -> Any: ...
-
-    def ik_rig_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        skeletal_mesh_ref: str,
-    ) -> Any: ...
-
     def ik_rig_definition_auto_generate(
         self,
         preset: str,
         skeletal_mesh_ref: str,
         target_ref: str,
-    ) -> Any: ...
-
-    def mesh_deformer_collection_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
     ) -> Any: ...
 
     def sequence_pose_sample(
@@ -151,6 +82,21 @@ class AnimationCommands:
         *,
         context: dict[str, Any] = ...,
         projection: dict[str, Any] = ...,
+    ) -> Any: ...
+
+    def sequence_surface_intersections(
+        self,
+        sequence: str,
+        skeletal_mesh: str,
+        lod: int,
+        *,
+        start_frame: float = ...,
+        end_frame: float = ...,
+        step_frames: float = ...,
+        event_limit: int = ...,
+        tolerance_cm: float = ...,
+        volume_error_cm3: float = ...,
+        volume_max_refinements: int = ...,
     ) -> Any: ...
 
     def state_machine_candidates(
@@ -193,6 +139,15 @@ class AnimationRigGraphCommands:
 
 class AssetCommands:
 
+    def apply(
+        self,
+        drafts: list[Any],
+        *,
+        mode: str = ...,
+        scope: str = ...,
+        resolve: list[Any] = ...,
+    ) -> Any: ...
+
     def collection(
         self,
         target: str,
@@ -215,6 +170,19 @@ class AssetCommands:
         create_command: str,
         *,
         query: str = ...,
+    ) -> Any: ...
+
+    def find(
+        self,
+        *,
+        at: Any = ...,
+        want: str = ...,
+        text: str = ...,
+        where: dict[str, Any] = ...,
+        source: str = ...,
+        template: bool = ...,
+        select: dict[str, Any] = ...,
+        page: int = ...,
     ) -> Any: ...
 
     def fixup_redirectors(
@@ -251,6 +219,14 @@ class AssetCommands:
         self,
         factory: Any,
         target_ref: str,
+    ) -> Any: ...
+
+    def open(
+        self,
+        at: Any,
+        *,
+        create: dict[str, Any] = ...,
+        profile_id: str = ...,
     ) -> Any: ...
 
     def owned_candidates(
@@ -340,31 +316,7 @@ class AudioCommands:
         describe: dict[str, Any] = ...,
     ) -> Any: ...
 
-class AudioMediaCommands:
-
-    def asset_create(
-        self,
-        asset_kind: str,
-        asset_name: str,
-        package_path: str,
-    ) -> Any: ...
-
 class BlueprintCommands:
-
-    def asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        parent_class_ref: str,
-    ) -> Any: ...
-
-    def component_candidates(
-        self,
-        target: str,
-        *,
-        parent: str = ...,
-        query: str = ...,
-    ) -> Any: ...
 
     def component_events_discover(
         self,
@@ -375,18 +327,6 @@ class BlueprintCommands:
         include_hidden: bool = ...,
         only_unbound: bool = ...,
         query: str = ...,
-    ) -> Any: ...
-
-    def node_candidates(
-        self,
-        target: str,
-        graph_name: str,
-        *,
-        query: str = ...,
-        node_name: str = ...,
-        node_occurrence: int = ...,
-        pin_name: str = ...,
-        pin_occurrence: int = ...,
     ) -> Any: ...
 
 class CaptureCommands:
@@ -406,6 +346,15 @@ class CaptureCommands:
         *,
         policy_id: str = ...,
         parameters: dict[str, Any],
+    ) -> Any: ...
+
+    def image_retention(
+        self,
+        action: str,
+        before_utc: str,
+        *,
+        expected_images: int = ...,
+        expected_image_bytes: int = ...,
     ) -> Any: ...
 
     def media_execute(
@@ -452,51 +401,6 @@ class ContentGraphCommands:
     ) -> Any: ...
 
     def diagnostics(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] = ...,
-        context: dict[str, Any] = ...,
-        projection: dict[str, Any] = ...,
-    ) -> Any: ...
-
-    def items(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] = ...,
-        context: dict[str, Any] = ...,
-        projection: dict[str, Any] = ...,
-    ) -> Any: ...
-
-    def properties(
-        self,
-        target: str,
-        input: dict[str, Any],
-        *,
-        context: dict[str, Any] = ...,
-        projection: dict[str, Any] = ...,
-    ) -> Any: ...
-
-    def relations(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] = ...,
-        context: dict[str, Any] = ...,
-        projection: dict[str, Any] = ...,
-    ) -> Any: ...
-
-    def structure(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] = ...,
-        context: dict[str, Any] = ...,
-        projection: dict[str, Any] = ...,
-    ) -> Any: ...
-
-    def summary(
         self,
         target: str,
         *,
@@ -837,15 +741,6 @@ class MaterialCommands:
         describe: dict[str, Any] = ...,
     ) -> Any: ...
 
-class MaterialInstanceCommands:
-
-    def asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        parent_material_ref: str,
-    ) -> Any: ...
-
 class MeshCommands:
 
     def attribute_normals_recompute(
@@ -936,6 +831,18 @@ class MeshCommands:
         material_ref: str = ...,
         placement: dict[str, Any],
         radial_segments: int,
+        radius_cm: float,
+        target_ref: str,
+    ) -> Any: ...
+
+    def primitive_hemisphere_create(
+        self,
+        *,
+        color: list[Any] = ...,
+        latitude_segments: int,
+        longitude_segments: int,
+        material_ref: str = ...,
+        placement: dict[str, Any],
         radius_cm: float,
         target_ref: str,
     ) -> Any: ...
@@ -1234,13 +1141,6 @@ class NiagaraCommands:
         target_ref: str,
     ) -> Any: ...
 
-    def emitter_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        source_ref: str,
-    ) -> Any: ...
-
     def module_candidates(
         self,
         target: str,
@@ -1258,13 +1158,6 @@ class NiagaraCommands:
         fix_id: str,
         issue_id: str,
         target_ref: str,
-    ) -> Any: ...
-
-    def system_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        source_ref: str,
     ) -> Any: ...
 
 class OperationCommands:
@@ -1292,12 +1185,6 @@ class PcgCommands:
         context: dict[str, Any],
         *,
         projection: dict[str, Any] = ...,
-    ) -> Any: ...
-
-    def graph_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
     ) -> Any: ...
 
     def node_candidates(
@@ -1494,14 +1381,6 @@ class TextureGraphCommands:
 
 class TimelineCommands:
 
-    def sequence_create(
-        self,
-        input: dict[str, Any],
-        *,
-        context: dict[str, Any] = ...,
-        projection: dict[str, Any] = ...,
-    ) -> Any: ...
-
     def track_candidates(
         self,
         target: str,
@@ -1514,12 +1393,6 @@ class TimelineCommands:
     ) -> Any: ...
 
 class UmgCommands:
-
-    def asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ) -> Any: ...
 
     def widget_candidates(
         self,
@@ -1881,7 +1754,6 @@ class GeneratedCommandNamespaces:
     animation_rig_graph: AnimationRigGraphCommands
     asset: AssetCommands
     audio: AudioCommands
-    audio_media: AudioMediaCommands
     blueprint: BlueprintCommands
     capture: CaptureCommands
     config: ConfigCommands
@@ -1895,7 +1767,6 @@ class GeneratedCommandNamespaces:
     job: JobCommands
     landscape: LandscapeCommands
     material: MaterialCommands
-    material_instance: MaterialInstanceCommands
     mesh: MeshCommands
     metasound: MetasoundCommands
     modeling: ModelingCommands
@@ -1937,9 +1808,6 @@ class GeneratedClientBindingsMixin:
     def audio(self) -> AudioCommands: ...
 
     @property
-    def audio_media(self) -> AudioMediaCommands: ...
-
-    @property
     def blueprint(self) -> BlueprintCommands: ...
 
     @property
@@ -1977,9 +1845,6 @@ class GeneratedClientBindingsMixin:
 
     @property
     def material(self) -> MaterialCommands: ...
-
-    @property
-    def material_instance(self) -> MaterialInstanceCommands: ...
 
     @property
     def mesh(self) -> MeshCommands: ...

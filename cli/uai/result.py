@@ -24,6 +24,7 @@ _OPERATION_PAYLOAD_FIELDS = frozenset(
         "stop_requested",
         "terminal",
         "cleanup_complete",
+        "timing_ms",
         "progress_diagnostic",
         "retry_safe",
         "error_code",
@@ -91,6 +92,7 @@ _MACHINE_FIELDS = frozenset(
         "binary_path",
         "build_version_path",
         "capture_evidence_id",
+        "temporal_evidence_error",
         "command_binding_hash",
         "config_file",
         "content_hash",
@@ -184,6 +186,7 @@ _BUSINESS_KEYED_MAP_FIELDS = frozenset(
         "cvars",
         "merged_values",
         "properties",
+        "profiles",
         "settings",
         "values",
     }
@@ -211,6 +214,8 @@ def _project_public_value(
 ) -> Any:
     """Recursively remove SDK-owned machine custody from public values."""
 
+    if value is None or type(value) in (str, int, float, bool):
+        return value
     if isinstance(value, Mapping):
         return {
             key: deepcopy(item) if key == "literal" else _project_public_value(

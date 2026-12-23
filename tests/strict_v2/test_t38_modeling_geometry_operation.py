@@ -18,6 +18,7 @@ COMMAND_IDS = (
     "mesh.collision.simple.generate",
     "mesh.primitive.box.create",
     "mesh.primitive.cylinder.create",
+    "mesh.primitive.hemisphere.create",
     "mesh.primitive.plane.create",
     "mesh.primitive.ramp.create",
     "mesh.primitive.ramp_corner.create",

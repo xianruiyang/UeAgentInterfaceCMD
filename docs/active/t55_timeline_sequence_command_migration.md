@@ -1,23 +1,6 @@
 # Timeline and Sequence commands through the default SDK
 
-Discover the current command with positive keywords through
-`client.query.command_search(...)`, then read its exact usage with
-`client.query.command_usage(...)` before calling the generated binding:
-
-```python
-client.timeline.sequence_create(...)
-client.timeline.track_candidates(...)
-```
-
-For HJSON editing, follow the [Sequence workspace contract](t22_sequence_domain.md).
-Obtain `workspace = client.content_graph.export_workspace(...)`, edit its ordinary
-HJSON files, then call `workspace.import_changes()`. Machine
-identity and concurrency data stay in hidden files; callers do not maintain
-revisions or command hashes.
-
-The former `timeline.sequence.read` and `timeline.sequence.structure.replace`
-identities are dormant compatibility entries, not the normal SDK editing flow.
-Use workspace export/import for Sequence and WidgetAnimation authoring.
+Create a Level Sequence using its destination folder factory and edit the resulting business HJSON before the first `asset.apply`. Open an existing asset with `asset.open(at=target)`. Use `timeline.track_candidates` for the native track menu, including the Widget Animation, binding and property selectors. See the [Sequence domain contract](t22_sequence_domain.md).
 
 Sequence HJSON initialization, saved root-property, reflected track/section property updates,
 existing Float track rename/delete/clear,

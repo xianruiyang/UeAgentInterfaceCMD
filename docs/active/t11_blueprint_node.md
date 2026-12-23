@@ -1,14 +1,29 @@
 # Blueprint node candidates through the default SDK
 
+Use the Blueprint draft's graph file or an existing drag-from pin as the query location. A selected native action provides an entry and the collection to receive it.
+
+```python
+position = {"root": draft, "file": graph_file, "key": ["nodes"]}
+menu = client.asset.find(at=position, want="addable", text="If Then Else", template=True)
+menu.raise_for_error()
+row = next(item for item in menu.payload["items"] if "entry" in item)
+```
+
+Merge `row["entry"]` into the collection at `row["into"]`, then call `client.asset.apply([draft])`. For a drag-from menu extend the key to `["nodes", node, "outputs", pin]` or its input counterpart. The returned template preserves that context. Query the graph again after committing a newly declared graph.
+
+## Earlier workspace format and native selection details
+
+The original workspace carrier and query response described below are available to explicit compatibility callers. Current draft positions and templates are shown above.
+
 Discover the current method and parameter contract when they are not already known,
 then query the exact owning Blueprint graph or pin-drag context:
 
 ```python
-result = client.blueprint.node_candidates(
-    target="/Game/Blueprints/BP_Example.BP_Example",
-    graph_name="EventGraph",
-    query="Branch",
-)
+result = client.execute("blueprint.node.candidates", {
+    "target": "/Game/Blueprints/BP_Example.BP_Example",
+    "graph_name": "EventGraph",
+    "query": "Branch",
+})
 names = result.payload["names"]
 candidate_name = next(name for name in names if name == "If Then Else")
 ```
@@ -49,8 +64,8 @@ The query text is not retained as a selector. Debug-key and scalar/vector axis
 nodes use the same key-binding mechanism. Enhanced Input assets continue to use
 their existing asset selection fields.
 Read the created node's actual key or mapping through
-`content_graph.items(..., input={"containers": [graph_name], "items": [node_name],
-"fields": ["input_binding"]}, projection={"profile_id": "compact"})`.
+`content_graph.compound(..., input={"section": "items", "options": {"containers": [graph_name], "items": [node_name],
+"fields": ["input_binding"]}}, projection={"profile_id": "compact"})`.
 Reuse the current graph and node aliases; if the service returns `choose`, copy
 its compatible item selection while keeping the requested fields. The read-only
 `input_binding` object contains the same semantic key/mapping fields, including
@@ -61,7 +76,7 @@ graph; creation still uses `candidate.name/select`.
 drag context. They are not semantic filters for narrowing a creation query and
 must not be supplied merely to reduce a successful name-list result.
 
-Use `content_graph.structure(...).payload["entries"]`, select the intended
+Use `content_graph.compound(target, input={"section": "structure", "options": {}}).payload["sections"]["structure"]`, select the intended
 `graph_kind`, and pass its `name` unchanged as `graph_name`. Named graphs preserve
 their authored HJSON name, including in Widget and Animation Blueprints. The server
 resolves the graph and re-enumerates it for the candidate query; do not expose

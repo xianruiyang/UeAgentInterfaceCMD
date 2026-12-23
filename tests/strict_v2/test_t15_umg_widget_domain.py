@@ -64,12 +64,11 @@ def test_t15_default_domain_ingress_forwards_exact_source_union() -> None:
 
 def test_t15_default_content_graph_readback_preserves_identity() -> None:
     client = _RecordingClient()
-    bind_generated_commands(client).content_graph.structure(
-        "/Game/UAI/WBP_T15.WBP_T15"
-    )
+    query = {"section": "structure", "options": {}}
+    bind_generated_commands(client).content_graph.compound("/Game/UAI/WBP_T15.WBP_T15", input=query)
     command_id, params, contract_hash = client.calls[0]
-    assert command_id == "content_graph.structure"
-    assert params == {"target": "/Game/UAI/WBP_T15.WBP_T15"}
+    assert command_id == "content_graph.compound"
+    assert params == {"target": "/Game/UAI/WBP_T15.WBP_T15", "input": query}
     assert contract_hash == _BINDING_CATALOG.find(command_id).binding_hash
 
 

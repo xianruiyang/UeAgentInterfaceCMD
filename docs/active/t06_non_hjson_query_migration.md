@@ -31,18 +31,18 @@ with uai.connect_project() as client:
     summary = client.project.summary(
         projection={"include_provenance": True},
     )
-    graphs = client.content_graph.structure(
+    graphs = client.content_graph.compound(
         "/Game/Player/BP_Player.BP_Player",
-        input={"include_hierarchy": True},
+        input={"section": "structure", "options": {"include_hierarchy": True}},
         projection={"profile_id": "compact"},
     )
-    nodes = client.content_graph.items(
+    nodes = client.content_graph.compound(
         "/Game/Player/BP_Player.BP_Player",
-        input={
+        input={"section": "items", "options": {
             "containers": ["EventGraph"],
             "items": ["CharacterMovement"],
             "fields": ["pin_interface"],
-        },
+        }},
         projection={"profile_id": "compact"},
     )
     origin = client.reference.origin_resolve(
@@ -171,19 +171,8 @@ A single-record projection reports zero or multiple matching records instead
 of silently returning an empty object or the first record. Removing private
 fields does not erase an originally empty business object.
 
-For graphs, keep discovery and focused content queries separate. Start with
-`content_graph.structure`; after choosing a graph/container by its short readable
-name, call `content_graph.items` with one `item_kinds` family and only the
-required public `fields`. Across each single `content_graph` facet (`summary`,
-`structure`, `items`, `relations`, `properties`, and `diagnostics`), success is a
-direct `{"entries":[...]}` business result. `compound` returns section-grouped
-arrays instead of mixing unlike entries. The public
-selection fields are `containers`, `items`, `endpoints`, `owners`, `fields`, and
-`roots`; their requiredness follows each facet's input schema. In particular,
-`content_graph.properties` requires `owners`: use owner names returned by the
-structure/items query, then narrow with `fields` as needed. Do not pass an empty
-input object expecting an unfiltered property dump. Callers should request only
-the fields needed for the current decision.
+Use `asset.find` for editable graph locations. Independent UE reads select a `content_graph.compound` section and its typed `options`. Select a graph or container with `structure`, read bounded `items`, or use `properties` with the required `owners` and optional `fields`. Results are grouped in `payload["sections"]`. Multi-section requests use `sections` and optional `roots`. Compiled diagnostics remain a dedicated query.
+
 Requested properties report their current values, including inherited/class-default
 values; a value equal to its default is not an absent property. `include_presence`
 adds authored-presence information when requested. The legacy `include_defaults`
@@ -234,9 +223,8 @@ selection still limits qualified names to that scope.
 
 `asset.registry_relations`, `asset.properties`, `asset.summary`, `world.actors`,
 `world.actor_components`, `world.content`, and `world.property` are dormant. Use `asset.relations` for the token-compact typed
-Asset Registry graph, and use `content_graph.structure`, filtered
-`content_graph.items`, and filtered `content_graph.properties` for persisted
-World content. Use `query.content.search` with the `actor` or `component` kind
+Asset Registry graph. For persisted World content use `content_graph.compound` with the
+`structure`, `items`, or `properties` section and its filters. Use `query.content.search` with the `actor` or `component` kind
 for current Editor World name discovery, then use the returned
 readable names and the corresponding generated SDK method, not a machine detail envelope.
 

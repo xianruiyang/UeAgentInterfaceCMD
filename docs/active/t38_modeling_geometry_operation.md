@@ -74,13 +74,13 @@ The verification state includes expected/actual triangle, vertex, boundary-edge
 and component counts. A top-level `ok` with a partial/mismatch outcome is not
 semantic completion; inspect that outcome before applying dependent edits.
 
-`mesh.modeling_session` owns only Modeling Mode lifecycle, active-tool
+`mesh.modeling_session` owns Modeling Mode lifecycle, active-tool
 observation, tool properties/actions, session-native actor selection, mesh
-selection mode and screen selection, and mesh save. The supported actions are
+selection mode and screen selection, mesh save and explicit static asset creation. The supported actions are
 `activate`, `observe_tool`, `start_tool`, `set_tool_property`,
 `invoke_tool_action`, `accept_tool`, `cancel_tool`, `set_actor_selection`,
-`set_selection_mode`, `clear_mesh_selection`, `select_via_screen`, and
-`save_mesh_asset`. Read selection through `world.selection`; call
+`set_selection_mode`, `clear_mesh_selection`, `select_via_screen`,
+`save_mesh_asset`, `create_static_mesh_asset`, `create_solid`, `read_solid`, `edit_solid` and `bake_solid`. Read selection through `world.selection`; call
 `mesh.element.select_by_ray` and `world.object_snap_to_surface` directly for ray
 selection and surface snapping. Actor-mesh replacement is HJSON desired state;
 its old typed command is dormant. Historical `modeling_*` registered command
@@ -109,6 +109,114 @@ provide that same asset identity directly.
 `save_mesh_asset` only saves Static Mesh packages already referenced by the
 selected actors (or `input.actor_ids`). It does not convert Dynamic Mesh actors
 or choose an output asset path; its receipt lists `saved_package_paths`.
+
+To keep the source Actor and save a standalone StaticMesh at a specific unused
+project path, pass the exact DynamicMeshComponent or single-DynamicMesh Actor:
+
+```python
+result = client.mesh.modeling_session(
+    "create_static_mesh_asset", target=source_component_path,
+    input={"destination_ref": "/Game/Blockout/SM_Stair"},
+)
+result.raise_for_error()
+mesh_path = result.payload["observation"]["created_asset_path"]
+```
+
+The asset contains LOD0 geometry in the component's local coordinates. Apply
+the original component world transform when placing it. The action saves only
+the named asset and leaves the original placement, selection and world intact.
+It transfers persistent material slots, simple collision shapes, the complex
+collision setting and default collision responses. Construction logic and other
+Actor behavior stay on the source. An occupied destination returns
+`modeling_asset_destination_exists`.
+
+### Editable solids and closed profiles
+
+Call `client.mesh.modeling_session("create_solid", target="WestArch", input={"recipe": recipe, "color": [0.55, 0.25, 0.07]})`.
+The optional `placement` object maps the result from its local space to the editor world using
+`translation_cm`, `rotation_quaternion_xyzw` (unit quaternion), and `scale`. It defaults to identity.
+Loft and boolean recipes use the bundled metric material by default. Optional `color` sets its
+three linear RGB channels in `[0,1]`. Combine a custom `material_ref` with its own material parameters
+and omit `color`. Invalid RGB returns `modeling_color_invalid`. Combining `color` with a custom
+material returns `modeling_color_requires_metric_material`. Both fail before an actor is created.
+The tint and ruler origin are component defaults. The initial mesh bounds set the origin, or the
+actor's local origin does if a colored boolean result starts empty. Editing or baking the solid
+preserves these defaults. The response's `observation.actor_ref` identifies the
+one resulting DynamicMeshActor. Use that unchanged with `read_solid`, `edit_solid` and `bake_solid`.
+Use the ordinary editor save for that level or external actor package. Reopening the saved level restores
+the recipe, named segments/steps, privately captured operands and the last built mesh.
+
+A loft defines named profiles in local XY centimeters. Each segment starts at the previous endpoint.
+
+```python
+recipe = {
+    "kind": "loft", "base": "outline", "height_cm": 40, "tolerance_cm": 0.25,
+    "profiles": {"outline": {
+        "start": [-50, 0], "segments": [
+            {"id": "sill", "kind": "line", "to": [50, 0]},
+            {"id": "jamb", "kind": "line", "to": [50, 100]},
+            {"id": "arch", "kind": "arc", "via": [0, 150], "to": [-50, 100]},
+            {"id": "return", "kind": "close"}
+        ]}}
+}
+```
+
+A cubic segment uses `{"id":"curve","kind":"bezier","c1":[x,y],"c2":[x,y],"to":[x,y]}`.
+Each profile optionally has a rigid `pose` with local `translation_cm` and `rotation_quaternion_xyzw`.
+Give `height_cm` to extrude a copy. Alternatively use `end: {"kind":"profile","profile":"top"}` to
+loft to another posed profile, `{"kind":"point","point_cm":[x,y,z]}` for an apex, or
+`{"kind":"ridge","points_cm":[[x1,y1,z1],[x2,y2,z2]]}` for a ridge. Point and ridge coordinates are
+in result-local space. For named end profiles, optional `end.anchors` pairs segment **starts**,
+e.g. `[{"base_segment":"sill","end_segment":"front"}]`. In the returned observation,
+`construction.profiles[profile_id]` reports the sampled closure, point count, profile-local
+minimum and maximum, `size_cm` and `area_cm2`. Curve tolerance controls these sampled dimensions.
+
+A boolean recipe has one explicit `base` and an ordered `steps` array. Each step has a unique `id`,
+an `operation` of `union`, `difference` or `intersection`, an `operand` and an optional `enabled` flag.
+
+```python
+recipe = {
+    "kind": "boolean", "collision": "walkable",
+    "base": {"kind":"box", "size_cm":[400,40,300]},
+    "steps": [{"id":"opening","operation":"difference",
+               "operand":{"kind":"box","size_cm":[200,40,200],"pose":{"translation_cm":[0,0,-50]}}}]
+}
+result = client.mesh.modeling_session("create_solid", target="Gatehouse", input={"recipe":recipe})
+result.raise_for_error()
+actor = result.payload["observation"]["actor_ref"]
+edit = client.mesh.modeling_session("edit_solid", target=actor, input={"changes":[
+    {"op":"set","path":"/steps/opening/operand/size_cm","value":[120,40,200]}]})
+edit.raise_for_error()
+```
+
+The native operands can be centered `box` solids, `hemisphere` solids
+(`radius_cm`, optional `longitude_segments` and `latitude_segments`), lofts, or closed
+mesh snapshots (`{"kind":"mesh","source_ref":exact_path}`). For a mesh snapshot, give a StaticMesh
+asset, a current-world DynamicMesh or StaticMesh component, or its single-mesh actor.
+An explicit operand `pose` maps source-local geometry to result-local geometry. A placed
+source without a pose freezes its scene transform relative to the initial result; a bare asset
+uses identity. An existing source actor keeps its scene role. Private operands and intermediate
+steps have no scene placement, collision or surface-overlap participation of their own.
+Difference always subtracts the step operand from the running result. Touching faces are evaluated
+by native volume boolean semantics, independently of the separate same-facing scene overlap query.
+An empty result has zero geometry and collision.
+
+`read_solid` reports the authoritative recipe, its numeric `recipe_revision`, every operand and ordered intermediate
+geometry summaries, along with the actual result geometry and component collision. `edit_solid` accepts
+optional `expected_revision` and a `changes` array. Paths use named object fields and stable
+step/segment IDs, e.g. `/profiles/outline/segments/arch/via`. Use `set` with a new value,
+`remove`, `append` on an array, or `order` with the complete ordered array of IDs.
+`set /steps/opening/enabled false` disables a cut. An empty changes array rebuilds the recipe.
+Each rebuild starts from the stored base. Failed steps report their ID and leave the previous recipe,
+mesh and collision intact.
+
+Set `recipe.collision` to `preview` (the default, collision disabled), `walkable` for exact
+stationary triangle collision, `convex` for a convex stationary solid, or `movable` for simple
+collision generated with UE's convex decomposition. Inspect the returned shapes and verify the intended
+crossing or standing surface with a world trace. `bake_solid` explicitly removes the recipe
+and its private operands from the specified actor in place. Its existing final mesh, pose, material
+and collision stay on the actor. The separate `create_static_mesh_asset` action saves a standalone
+StaticMesh while retaining the source actor and any editable recipe.
 
 ```python
 result = client.execute(

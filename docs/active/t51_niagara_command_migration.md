@@ -1,14 +1,14 @@
 # Niagara commands through the default SDK
 
+Create a fresh System or Emitter with its folder candidate and `asset.open/apply`. A copy initialized from an existing emitter, system or script uses `client.niagara.asset_duplicate(source_ref, target_ref)`, including native compile, settle and persisted readback.
+
 For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
 The normal SDK methods are:
 
 ```python
 client.niagara.asset_duplicate(...)
 client.niagara.compile_refresh_settle(...)
-client.niagara.emitter_asset_create(...)
 client.niagara.stack_issue_fix(...)
-client.niagara.system_asset_create(...)
 ```
 
 `asset_duplicate(source_ref, target_ref)` accepts a package path or its matching
@@ -37,7 +37,7 @@ lifecycle. `niagara.script.graph.apply`, `niagara.stack.apply`,
 replaced public identities: they are absent from discovery, the formal
 manifest, and the default SDK. Renderer event parameter editing and stack
 ordering use Niagara HJSON authoring through the T18 domain provider and the
-single `content_graph.import_workspace` public ingress. Their internal
+`asset.apply` public ingress. Their internal
 operation kinds and native mechanics remain available to that provider;
 `niagara.compound.apply` is now a dormant compatibility identity. Linked parameter
 and stack desired state must be completed in the common Niagara HJSON profile;

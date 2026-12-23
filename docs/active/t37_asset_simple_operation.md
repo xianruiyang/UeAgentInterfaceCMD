@@ -1,5 +1,21 @@
 # T37 Asset Operations SDK and CLI
 
+## Editing data assets
+
+Use `client.asset.find` to inspect a folder's native creation choices or a draft's editable fields. Pass a selected creation recipe to `client.asset.open`, edit the returned HJSON file, then use `client.asset.apply` to check or commit the draft. Opening an existing asset uses its saved package path. A query with `source="ue"` reads its native state.
+
+For a reflected root field in an animation, rig or Niagara document, use the address returned by the query and ask for `client.asset.find(at=address, want="rules")`. The key can end at `["properties", group, field]` or at its `"value"` member. Check `rule.editable`, then use the current `value` and any native `choices`, `range`, `unit` or `element_type`. The default query reads the local draft, including unsaved edits. Use `source="ue"` to compare it with the native field. Change the value only. Keep the destination's `type` and `definition`.
+
+If a check fails, use `result.error["diagnostic"]` for the first reported location (`source_file`, `json_pointer`, and line and column when available). The full list of reported issues remains in `result.payload["issues"]`.
+
+For an existing multi-document workspace whose provider supports file selection, open a file address to reconcile that file with its native owner. Pass the absolute business file path in `drafts` to check or commit it. Several files from the same workspace can be selected together. Other local edits and outstanding save receipts stay available in their original files. Pass the workspace directory to process the complete draft, including creation and preview.
+
+Ordinary reflected fields live in `properties.hjson`. Native profile data has a separate business document when it has its own editing rules. A static mesh exposes build settings and collision in `mesh.hjson`. A PhysicsAsset exposes bodies, constraints and named profiles in `physics.hjson`. Its creation input is `inputs.skeletal_mesh`. A VolumeTexture accepts explicit Texture2D slices in `texture.hjson`. Its generated dimensions and format are read-only. External file import, mesh reimport, simulation and training retain their respective operation owners.
+
+DataTable opens with a concrete `inputs.row_struct`. StringTable entries use their text keys, source and metadata. CurveTable creation accepts `inputs.interpolation` and keeps the native Simple or Rich row mode. HLODLayer and DataLayerAsset fields belong to their own asset drafts. World instances, visibility and membership are edited on the level.
+
+PCGDataAsset configuration and ordinary audio, texture and deformer settings use their own native properties. Node wiring belongs to the corresponding graph. GeometryCollection internal collections and PaperTileMap authoring remain unverified.
+
 Import only `uai` and use `uai.connect_project()` for the local project. Search the
 live constructor catalog and pass the returned readable factory name (and only
 when needed, up to two short semantic `select` fields) to the generated create

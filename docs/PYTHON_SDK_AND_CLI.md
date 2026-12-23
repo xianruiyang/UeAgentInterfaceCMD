@@ -22,11 +22,19 @@ python.exe UeAgentInterfaceCMD/tools/sdk_environment.py status
 ```
 
 该入口在 CMD 的 `.venv-sdk` 创建专用 Python 环境，editable 安装当前 SDK 和
-`authoring` 可选依赖（HJSON 文件解析库）。依赖声明唯一维护在 `pyproject.toml`；
-HJSON 的资产语义仍由服务端拥有，解析库仅用于编辑导出的文本。不会改变全局 Python。
+`authoring` 可选依赖。HJSON 解析库用于编辑导出的文本，PyYAML 提供给项目中执行的 skill 校验工具。依赖在 `pyproject.toml` 声明。HJSON 的资产语义由服务端拥有。安装局限于专用 Python 环境。
 同次安装把原生 `ueagentinterfacecmd` 入口放到用户 `~/.local/bin`，指向该独立环境；Windows 文件名带 `.exe`。
 Windows 缺少该目录时补充用户 PATH，已有终端或宿主需重新打开以继承；其他系统按安装提示配置 shell PATH。
 安装记录只用于识别本工具拥有的入口，不覆盖其他软件的同名文件。`status` 同时报告入口归属和 PATH 实际命中。
+需要 NumPy 或 SciPy 的动画制作脚本可以启用 `animation` 可选依赖组，安装到同一个 `.venv-sdk`。
+
+```text
+python.exe UeAgentInterfaceCMD/tools/sdk_environment.py install --with-animation
+```
+
+`status` 验证 UAI、HJSON 和 PyYAML 可导入，并报告 PyYAML 版本及 NumPy、SciPy 的安装情况。动画脚本在同一个环境中导入 UAI 和数值库。
+脚本再启动 Python 子进程时可用 `sys.executable` 复用该解释器。
+
 首次安装需要可用包源；已准备 wheel 时可用 `install --no-index --find-links <wheel目录>`。
 安装继承调用进程的 pip/代理配置，不自动绕过代理或关闭 TLS 校验。环境变量使用 SOCKS 代理时，
 安装器经调用方 Python 的可用代理支持下载 PySocks wheel，再离线安装到专用环境；也可由 `--find-links` 提供该 wheel。
@@ -46,6 +54,8 @@ python.exe UeAgentInterfaceCMD/tools/sdk_environment.py run -- tmp/my-task/creat
 公开 `uai.connect_project()`、CLI 和项目 `project_uai_client()` 共用 CMD 的项目连接实现。
 该环境的 editable 安装指向当前源码，所以普通 SDK 源码更新无需每轮重新安装。依赖声明变化时显式重跑 install。
 环境缺失或安装失败时明确报错，不在普通调用中静默 pip 安装。
+
+Windows 上，已加载项目 `.codex/config.toml` 并将 `VIRTUAL_ENV` 指向 `.venv-sdk` 的 Codex 会话，可以在项目根或子目录直接用 `py <script.py>` 执行制作和校验脚本。普通项目调用沿用该环境。遇到解释器选择疑问时，在脚本实际运行的目录用 `py -B -c 'import sys; print(sys.executable)'` 确认路径。未加载项目绑定的会话用上面的 `run` 入口。
 
 不用时通过基础 Python 卸载，移除本次安装的用户 CLI 入口、安装记录和自有 `.venv-sdk`：
 
@@ -75,6 +85,71 @@ with uai.connect_project() as client:
 省略项目时从当前目录向上查找最近的 `.uproject`；也可传项目目录或 `.uproject` 文件路径。
 显式指定目录时只使用该目录；同一目录存在多个项目时须指定文件。可选 `io_timeout_seconds` 控制调用超时。
 连接复用项目 UAI 配置，临时连接文件不含凭据且离开上下文时清理。独立连接继续使用下述 `uai.connect()`。
+
+### 编辑 Input Action 草稿
+
+在内容目录查询可创建的类型，将返回的 `create` 原样传给 `open`。`open` 返回本机草稿目录和相对文件名。可以直接提交默认草稿，也可以先按 UE 类别在属性文件里修改 `value`。
+
+```python
+with uai.connect_project() as client:
+    found = client.asset.find(at={"folder": "/Game/Input"}, want="addable", text="Input Action")
+    found.raise_for_error()
+    opened = client.asset.open(at="/Game/Input/IA_Jump", create=found.payload["items"][0]["create"])
+    opened.raise_for_error()
+    draft = opened.payload["draft"]
+    checked = client.asset.apply(drafts=[draft], mode="check")
+    checked.raise_for_error()
+    saved = client.asset.apply(drafts=[draft])
+    saved.raise_for_error()
+```
+
+CLI 使用同一组参数。例如 `ueagentinterfacecmd exec asset.find --params-json '{"at":{"folder":"/Game/Input"},"want":"addable","text":"Input Action"}'`。填写枚举时可对所在字段查 `want="rules"`；向空数组增加触发器时查 `want="addable", template=True`，将返回的 `entry` 加到 `into` 所指的数组。发生错误时按 `issues[].at.file` 和 `issues[].at.key` 找到原处。
+
+再次打开已有 Input Action 草稿时，`asset.open(at=draft)` 会保留尚未提交的修改，并纳入 UE 已保存的其他字段。两个编辑者更改了同一个值时，`issues` 给出 `opened`、`current`、`desired` 和该值的地址。确认使用草稿值后，在 `asset.apply` 的 `resolve` 数组传入带该 `at`、`current` 的项。UE 现值再次变化时需要重新确认。
+
+提交已经保存原生资产、但本地草稿尚未刷新时，结果包含 `draft_refresh_pending`。解除文件占用后对同一目录执行 `asset.open` 即可恢复发布。`asset.find` 和 `apply(mode="check")` 保持只读。缺失基线的 Input Action 草稿会保留原文件，`open` 可给出另一份当前原生资产的草稿位置供比较。
+
+### 创建资产、添加成员和读取原生字段
+
+用已有骨骼限位定义新建单角色动作时，使用带动画依赖的[逐骨制作短路径](active/t22_sequence_domain.md#single-binding-motion)。`from uai import motion` 可一次读取参考帧，编写逐骨目标，保存、重开、检查穿插并录制多机位。需要新建定义、编辑复杂序列或恢复异步事务时见[逐骨制作 SDK 示例](active/t22_sequence_domain.md#native-bone-authoring-through-the-sdk)。
+
+蓝图、Widget Blueprint、材质实例、AI 资产、PCG 图、音频图、Texture Graph、Level Sequence、Blend Space、Optimus 图和 Mesh Deformer Collection 均按目标目录的候选创建。蓝图在 `create.inputs.parent` 选择父类，材质实例在同名键选择父材质，Blend Space 选择维度对应的工厂并填写 `inputs.skeleton`，Optimus 填写 `inputs.skeletal_mesh`。StateTree 选择 `inputs.schema`；原 AI 创建入口的默认类为 `/Script/GameplayStateTreeModule.StateTreeAIComponentSchema`。Sequence 的轨道、范围与绑定，Blend Space 的轴与采样点都可在首次提交前写入草稿。
+
+在已有蓝图图、引脚或父组件的位置查询 `client.asset.find(at=position, want="addable", text=label, template=True)`。将选中的 `entry` 加入 `into` 所指的集合。如返回 `choose`，用其中一项作 `select` 继续查询。从已有 Niagara 资产复制模板并编译时，用 `client.niagara.asset_duplicate(source_ref, target_ref)`。草稿菜单还未接管的包构造器可通过 `client.asset.factory_candidates("asset.object.create")` 查询，选中后交给 `client.asset.object_create`。
+
+IK Rig 和 IK Retargeter 也使用目录候选和 `asset.open`。在首次提交前，IK Rig 的 `rig.hjson` 可填写 `preview_mesh`，IK Retargeter 可填写 `rigs.source` 和 `rigs.target`。从骨架导入 Control Rig 的骨层级、直接创建空默认网格的形状库、创建动画层接口，各有独立原生入口。[动画 Rig 创建与公开 SDK](active/t57_animation_rig_command_migration.md)
+
+可编辑字段、关系与位置从 `asset.find` 读取。独立观察 UE 图结构、引脚接口、继承属性或指定字段的存在状态，使用 `client.content_graph.compound`。单节选择 `summary`、`structure`、`items`、`relations` 或 `properties`，在 `options` 中填写该节原生筛选条件。匹配条目按节返回，选中范围没有条目时该节可省略。
+
+```python
+observation = client.content_graph.compound(
+    target,
+    input={"section": "properties", "options": {
+        "containers": [graph], "owners": [owner], "fields": [field],
+        "include_presence": True,
+    }},
+)
+observation.raise_for_error()
+rows = observation.payload["sections"].get("properties", [])
+```
+
+一次读多节时沿用 `input={"sections": ["summary", "structure"]}`。原生编译状态和告警使用 `content_graph.diagnostics`；磁盘包依赖使用 `asset.relations`。
+
+### 打开关卡及读取字段
+
+将现有地图的包路径传给 `client.asset.open(at=map_path)`。返回的 `level.hjson` 按原生关卡列出 Actor 文件，每个文件按 Actor 名称组织组件、挂接、变换和属性。读取需切换地图时，操作结束后恢复原来的编辑世界。
+
+做关卡摆放时，可用 `client.asset.open(at=map_path, profile_id="scene_editing")` 打开单独的精简草稿。它保留成员、挂接、变换、网格与材质覆盖、原生灯光亮度和衰减半径，以及 PostProcessVolume 的完整 Settings。碰撞、物理、其他灯光参数、PCG 和建模配方使用默认完整草稿。两种草稿可同时存在。查找、重开、重面检测和提交传所选的 `draft`，无需再次指定模式；省略的属性保留 UE 中的值。
+
+在某个组件的属性行调用 `client.asset.find(at={"root": draft, "file": actor_file, "key": ["actors", actor, "components", component, "properties", category, field]}, want="rules")` 可读当前位置的值与填写规则。`source="ue"` 从实际对象读取，`source="draft"` 从选定草稿读取。对引用值或挂接父级使用 `want="relations"`，返回位置可继续查询。
+
+直接修改 Actor 文档后用 `client.asset.apply([draft], mode="check")` 预检，再用 `client.asset.apply([draft])` 提交。增加 Actor 时给出原生 `class`、`state.label` 和所属的 `state.level` 包路径。组件以原生名称为键。保持身份的 Actor 改名修改 `state.label`；显式移除所选成员填写 `{"$delete": true}`。将父 Actor 的 `{file,key}` 地址写入 `state.attachment.parent.at` 可修改挂接。保存后的实际状态和联动的修改会回到相应文档，独立草稿有各自的未提交内容。
+
+可建模实体的组件在 `geometry` 中记录几何计数、修订和可编辑配方。编辑 `geometry.recipe` 后，提交会重新计算原生几何。烘焙网格另用 `mesh.modeling_session("create_static_mesh_asset", ...)`；要令组件使用烘焙结果，再改其网格引用。建模读取的位置与草稿冲突时，错误中会返回打开值、草稿值和 UE 现值，调用者可显式指定输入依据。
+
+在打开的目标地图上，`client.world.scene_context(input={"workspace_root": draft, "surface_overlap": "exists"})` 可检查草稿中相关摆放对重叠面的影响。网格重导用 `surface_overlap` 选项检查既有摆放。命中时可在检查完其余范围前返回 `present`；`absent_in_examined_source` 的结论限于响应记录的区域与来源。
+
+分区地图的 `level.hjson` 在 `state.data_layers` 下按 Data Layer Asset 对象路径保存 `initially_visible` 和 Runtime Data Layer 的 `initial_runtime_state`。用 `world.partition` 读 Actor 描述符当前的 `loaded` 与 `spatially_loaded`，用 `world.data_layers` 观察当前 Editor 可见性。临时切换可见性使用可关闭的 `data-layer-editor-state` 会话。HLOD 的计划与生成各有独立的 World Build 操作。
 
 ## 独立部署的 Connection TOML
 
@@ -147,10 +222,7 @@ ue.query.command_usage(commands)
 
 ue.editor.open_assets()
 
-ue.asset.factory_candidates(
-    "asset.object.create",
-    query="file media",
-)
+ue.asset.find(at={"folder": "/Game/Media"}, want="addable", text="File Media", template=True)
 
 ue.reference.origin_resolve(
     input={"target": {"source": "ue_object", "asset_path": object_path}},
@@ -181,6 +253,13 @@ ue.content_graph.compound(
     projection={...},
 )
 
+```
+
+### 项目设置、外部来源和旧工作区
+
+资产草稿使用前文的 `asset.find/open/apply`。项目设置和显式来源导入保留各自的路径与持久端。已经建立的 `content_graph` 工作区可以继续打开、导入和恢复，其 typed handle 仍可显式使用。
+
+```python
 workspace = ue.content_graph.export_workspace(
     target,
     name="current",
@@ -197,8 +276,9 @@ print(workspace.path)
 成功发布同时更新基线、消费已覆盖记录，失败不消费；导入自动刷新共用此机制。生成写回、联动、数字/别名归一不是新的 HJSON 作者编辑，
 无额外修改时下一次 import、committed 和 ordinary incremental 均不重复识别同一变化。独立工作区、未覆盖和晚到记录不因别处导出而清空。
 `workspace.result.payload.export_mode` / `export_reason` / `consumed_commit_count` 说明本次实际行为。
+成功发布或确认无需发布的 `committed` 回执中，`has_unapplied_edits` 表示本次核对的同一目录是否仍有未导入的作者修改。它依据已区分已应用输入的编辑单元和结构修改生成。缺少确切依据或刷新仍为 `pending` 时省略此字段。即使 `export_reason="no_pending_commits"`，目录也可能留有作者草稿。
 Level 按实际组件、Actor 和已知结构/引用依赖观察；其他已接入原生 operation 的领域复用其真实 before/持久读回。完整观察或归因不能成立时报告 warning/pending，不能把“当前完整 World－旧发布基线”当本次变化。局部路径不保证固定耗时或任意未知回调全场景覆盖。
-可选`workspace_format="v2"|"v3"|"v4"`，新空目录默认`/4`；回执返回实际格式。当前开发树的局部目录导入/committed要求资料齐全的同代`/4`，不再自动重建旧完整Source、基线、layout或历史bootstrap。缺项返回`workspace_dataflow_handoff_missing`，诊断给阶段、字段、对象、实际/预期和负责producer；不自动full准备或替用户换目录。显式v2/v3完整输出不表示旧目录局部导入/committed仍兼容。已有作者字节不因失败或full静默覆盖；已提交native保原custody、只合法refresh，不重导。`/3`、`/4`按真实变化文件发布，跨代/并发作者保护仍有效。
+可选 `workspace_format="v2"|"v3"|"v4"|"v5"|"v6"`。新空目录默认 `v6`，新建目录的机读库存与捕获基线合并写入按领域路径命名的 `.uair` 分片。显式 `v2` 至 `v5` 保留对应的工作区 schema 和发布方式，默认 `v6` 使用 `/6.3`，机器行和字段按分片内实际字节位置读取。已有 `/6.2` 目录沿用原有分片编码。`/6.1`、`/6.2` 和 `/6.3` 均按 `examples/index.hjson` 的业务文件键读取可共享的指引正文。早期 `/6` 目录继续使用原有逐文件指引。既有 v4、v5、v6 目录省略格式时沿用原格式。v6 的机器基线用同一代际保存的世界路径和行内属性名还原 Level 属性身份，保留每行实际捕获值。`/6` 和 `/6.1` 沿用机器 HJSON 的 UTF-8 字节区间，公开作者文件仍为普通 UTF-8 HJSON。显式格式决定公开布局；读取新建目录的程序还需支持 `owner_path_v1` 的 UMB2 记录。切换 v5 或 v6 编码也使用空目录。保留原目录的草稿与格式。Editor 重开后，显式 full 可从已验证基线识别未应用的 Actor／组件成员，返回 `workspace_incremental_unapplied_edits` 并保留草稿；该结果不会为以后的热增量建立已发布起点。回执返回实际格式。当前开发树的局部目录导入/committed要求资料齐全的同代 `/4`、`/5` 或 `/6` 系列，不再自动重建旧完整Source、基线、layout或历史bootstrap。缺项返回`workspace_dataflow_handoff_missing`，诊断给阶段、字段、对象、实际/预期和负责producer；不自动full准备或替用户换目录。显式v2/v3完整输出不表示旧目录局部导入/committed仍兼容。已有作者字节不因失败或full静默覆盖；已提交native保原custody、只合法refresh，不重导。`/3` 至 `/6` 按真实变化文件发布，跨代/并发作者保护仍有效。
 原生应用成功而刷新失败的回执会禁止重放。有效 committed 记录可通过同工作区 export 恢复；缺少可信历史/基线时按诊断用 incremental/full 或新名称恢复，不直接重试同一次 import。
 
 随后通过文件工具直接编辑导出的普通 HJSON。增删属性、节点、连接和结构项不需要
@@ -240,7 +320,7 @@ LongRunning/Session 等模块。命名方法全部由该 manifest 生成，Pytho
 补充第二份命令列表；硬编码命令数量既不是同步机制，也不代表每条 command 都已
 获得完整 E3/E4 真实 UE 证据。
 
-创建资产时，优先以 `create_command="asset.object.create"` 调用
+需要显式使用旧通用工厂或草稿菜单尚未覆盖的类型时，以 `create_command="asset.object.create"` 调用
 `asset.factory.candidates`，只使用返回的可读名称，必要时附带必要的短语义 `select`，
 再交给生成 SDK 创建方法。服务端 factory reference 和 catalog revision
 只由服务端内部拥有，不是模型输入。factory catalog、官方插件可用性和不支持语义只由服务端拥有；
@@ -260,13 +340,13 @@ Item 可带只读的 `unit.definition` 可读引用，指向共享 `definitions.
 
 普通属性行同样区分 `type`、`value` 和可选只读 `definition`：`type` 是稳定值类型，基础类型不加定义序号；enum/struct 保留完整原生路径，bitmask/PCG selector 还保留其专用类型标识。约束、候选和元素模板按 `definition` 在所属 `definitions.hjson` 中读取，不能用 `type` 查完整属性定义。定义引用只在当前导出目录有效，编辑值时保留它。
 
-模型通过 `content_graph.export_workspace(target, name=...)` 得到
+已有格式工作区通过 `content_graph.export_workspace(target, name=...)` 得到
 `HjsonWorkspaceHandle`，或通过 `open_workspace(target, name=...)` 打开已导出的目录，
 再用 `workspace.import_changes()` 导入；绝对路径只由 SDK 和
 wire 私下持有。目标类型、解析、Planning、执行、验证、保存和读回事务全部由 C++
 服务端负责。领域 mutation
 意图写在对应 HJSON schema 中，不存在旧 `intent` 或 `dry_run` 公开参数。
-普通编辑必须使用 Export 产生的同一工作区根目录；目录编辑所需的
+这种格式的编辑使用 Export 产生的同一工作区根目录；目录编辑所需的
 target、workspace manifest 和并发基线由服务端从隐藏 manifest 恢复，调用方不读取或回填。
 普通编辑只修改模型可见 HJSON；不得修改
 `.uai/workspace.hjson` 的 machine inventory、identity、revision、content/edit hash 或
@@ -370,7 +450,7 @@ channel_definitions说明channel.default的is_set有值/无值分支及channel.p
 显式 create/update/upsert/remove。字段省略、preserve、remove/null/default 的适用性只由
 对应服务端 schema 决定。并发、授权和验证信息由服务端从隐藏 workspace manifest 与内部验证上下文恢复。
 
-领域 candidate 返回值不是由 Python 翻译的通用 seed。普通 Export→编辑→directory Import
+领域 candidate 返回值由服务端定义。已有 Export→编辑→directory Import
 的模型可见 semantic workspace 中，新 keyed item 直接写最小可读 `name: ...`；map key
 使用 owner 作用域内的短可读 alias，精确实例身份由隐藏映射持有。服务端公共 projection
 只在内部构造 hidden candidate。不得在这类 structure HJSON
@@ -383,8 +463,7 @@ placement 和稳定实例身份属于结构上下文，不得混入选择器。
 服务端在首写前从同一 UE 原生 owner 重枚举并唯一解析选择器，再调用同一
 action/spawner/factory。SDK 不重建 node class、Component class、asset factory 或 asset
 mapping；candidate query 不返回 revision；Import 的并发基线也由服务端隐藏工作区证据持有。
-当前稳定入口包括 `blueprint.node.candidates`、
-`blueprint.component.candidates` 和 `world.actor.candidates`；具体参数以生成 SDK 签名为准。
+现行蓝图草稿在图、引脚或 SCS 父组件位置用 `asset.find(want="addable")` 发现候选。Level 原生放置菜单由 `world.actor.candidates` 查询。
 
 三种 carrier 在 C++ source loader 中先收敛为同一个只读 resolved source。服务端在隐藏
 证据面维护来源完整性、语义等价性和目录基线，因此仅改变 inline、single-file、directory
@@ -430,20 +509,18 @@ export 到新目录后继续。已应用后的结果编码失败也使用同一�
 此提示描述旧事务恢复，不表示当前 import 未保存；仅扫描到先前保留的历史材料不会重复提示。
 调用方无需读取或同步隐藏身份和快照。
 
-单一 `content_graph` facet（`summary`、`structure`、`items`、`relations`、`properties`、
-`diagnostics`）使用同一直接结果契约：成功结果为 `{"entries":[...]}`。`compound` 按业务类别
-返回 `{"sections":{"summary":[...],"items":[...],...}}`，不把不同类别压进一个无标签数组。只有
+`content_graph.compound` 的单节与多节查询都按业务类别返回
+`{"sections":{"summary":[...],"items":[...],...}}`。独立的 `content_graph.diagnostics` 使用 `{"entries":[...]}`。只有
 有界部分结果才增加 `more.returned_items` 与 `more.total_items`，完整结果不含 `more`。
 公开选择字段仅有 `containers`、`items`、`endpoints`、`owners`、`fields`、`roots`；优先使用
 短可读别名；重复名称使用稳定数字后缀，只有跨图歧义才使用 `GraphAlias/NodeAlias`。查询面不向模型公开 GUID、hash、
 cursor 或 opaque internal ID。`more` 是不完整提示；调用方通过缩小业务条件或提高有界上限重查，
 不读取或回写机器 continuation。
 
-读取已知 Level 字段时，在 `content_graph.properties` 的 `input` 中同时传当前公开
+读取已知 Level 字段时，在 `properties` 单节的 `options` 中同时传当前公开
 `owners` 和 `fields`，例如 `{"owners":["actors/MyActor/components/MyComponent"],"fields":["bVisible"]}`；
 名称须来自当前公开层级，不用 managed ID 代替。此选择在普通 Level 的属性值捕获前生效；
-`content_graph.items` 保留原身份和 geometry，但不额外展开所有普通属性值。
-省略选择仍沿原完整查询语义；`compound` 只在确需多个 facet 时使用。
+`items` 单节保留所选对象的身份和请求的 geometry。单节默认值沿用其原生查询合同。
 
 `content_graph.diagnostics` 只读取当前已有的原生诊断，不隐式编译、运行或打开资产编辑器。
 返回的 `kind="coverage"` 条目列出实际来源及 `observed/pending/stale/unavailable/not_applicable` 状态；
@@ -630,7 +707,9 @@ Windows 使用已安装的 `.exe` 入口；复杂多行 JSON 可从 stdin 或文
 '{"intent":"editor runtime inspect"}' | ueagentinterfacecmd exec query.command.search --params-stdin
 ```
 
-stdout 默认使用 `compact`，统一保留公开 Result 的 `ok`、`payload`、`error` 和全部内容。
+stdout 默认使用 `compact` 展示公开 Result 的 `ok`、`payload`、`error`。Level Actor 的
+`content_graph.compound` 的 `items` 段默认显示原生对象引用，并省略可由该引用定位的自动生成 managed ID。
+在 `items` 单节显式选择 `options.fields`，或读取 SDK 的 `Result.payload`、CLI 的 JSON 或报告，可取得原有身份字段。
 有附加公开诊断时，stdout 与报告还保留顶层 `diagnostics` 数组；没有时省略该字段。
 SDK 的 `Result.diagnostics` 始终可读，默认是空列表。诊断完整传递，不参与业务 payload
 的字段过滤，其存在不改变 `ok` 或业务终态。

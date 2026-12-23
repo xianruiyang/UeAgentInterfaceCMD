@@ -52,6 +52,11 @@ EXPECTED_COMMAND_IDS = {
 HJSON_PRIMARY_COMMAND_IDS = {
     "asset.properties",
     "asset.summary",
+    "content_graph.items",
+    "content_graph.properties",
+    "content_graph.relations",
+    "content_graph.structure",
+    "content_graph.summary",
 }
 
 class _RecordedResult:
@@ -150,8 +155,8 @@ def test_targeted_default_method_preserves_exact_target_and_input() -> None:
 
 def test_active_replacements_exist_and_compatibility_queries_are_dormant() -> None:
     assert _BINDING_CATALOG.find("asset.relations") is not None
-    assert _BINDING_CATALOG.find("content_graph.structure") is not None
-    assert _BINDING_CATALOG.find("content_graph.items") is not None
+    assert _BINDING_CATALOG.find("content_graph.compound").status == "active"
+    assert _BINDING_CATALOG.find("asset.find").status == "active"
     for command_id in (
         "asset.registry_relations",
         "world.actors",

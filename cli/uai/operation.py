@@ -5,8 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
-from copy import deepcopy
-import hashlib
+from copy import copy, deepcopy
 import logging
 import math
 import time
@@ -128,7 +127,7 @@ class OperationHandle:
             )
         self._generation = value
 
-    def _update(self, result: "Result") -> "Result":
+    def _update(self, command_id: str, result: "Result") -> "Result":
         custody_by_id = {handle._journal_id: handle for handle in self._durable_journals}
         custody_by_id.update({handle._journal_id: handle for handle in result.durable_journals})
         self._durable_journals = tuple(custody_by_id.values())
@@ -145,6 +144,21 @@ class OperationHandle:
                 from .runtime_session import _from_operation_payload
 
                 self._runtime_session = _from_operation_payload(self._client, payload)
+            if result.ok and command_id == "operation.receipt" and payload.get("schema") == "uai.long_running.receipt.v1":
+                previous_receipt = self._terminal_receipt
+                # Result owns this immutable snapshot. Only public receipt()
+                # exposes a private copy, just like the recovery writer.
+                self._terminal_receipt = dict(result._machine_response)
+                try:
+                    self._persist(payload)
+                except Exception:
+                    # A later release on this handle must still acquire the
+                    # receipt if this attempt could not save its custody.
+                    self._terminal_receipt = previous_receipt
+                    raise
+                return result
+            if result.ok and command_id == "operation.release":
+                self._released = True
             if result.ok or result.durable_journals:
                 self._persist(payload)
         return result
@@ -158,9 +172,7 @@ class OperationHandle:
         # Only a fresh submission may skip the initial read in completion-only
         # waits. Any lifecycle use consumes that opportunity, including failures.
         self._unobserved_accept = False
-        return self._update(
-            self._client._execute_operation_lifecycle(command_id, dict(params))
-        )
+        return self._update(command_id, self._client._execute_operation_lifecycle(command_id, dict(params)))
 
     def status(self) -> "Result":
         return self._execute(
@@ -175,12 +187,24 @@ class OperationHandle:
         record = dict(next(iter(self._recovery_records.values()), {
             "schema": "uai.operation.custody/2", "state": {}, "released": False,
         }))
+        record.pop("discovered_operation_id", None)
         record["state"] = self._machine_state()
         custody.store(self._client, name, record, expected_ref=self._operation_ref)
         self._recovery_records[name] = record
         return name
 
     def resume(self) -> "Result":
+        return self._resume(False)
+
+    def _result_projection(self, command_id, omit):
+        catalog = getattr(self._client, "_binding_catalog", None)
+        if omit and catalog is not None:
+            binding = catalog.find(command_id)
+            if binding and any(p.name == "omit_terminal_result" for p in binding.parameters):
+                return {"omit_terminal_result": True}
+        return {}
+
+    def _resume(self, omit):
         if self._generation is None:
             raise UsageError(
                 code="operation_generation_missing",
@@ -191,6 +215,7 @@ class OperationHandle:
             {
                 "operation_ref": self._operation_ref,
                 "expected_generation": self._generation,
+                **self._result_projection("operation.resume", omit),
             },
         )
 
@@ -215,13 +240,9 @@ class OperationHandle:
                           durable_journals=tuple({journal._journal_id: journal for journal in (
                               *self._durable_journals, *_durable_from_payload(self._client, self._terminal_receipt))}.values()),
                           runtime_session=self._runtime_session)
-        result = self._execute(
+        return self._execute(
             "operation.receipt", {"operation_ref": self._operation_ref}
         )
-        if result.ok and result._machine_payload.get("schema") == "uai.long_running.receipt.v1":
-            self._terminal_receipt = deepcopy(dict(result._machine_response))
-            self._persist(result._machine_payload)
-        return result
 
     def reconcile(self) -> "Result":
         if self._generation is None:
@@ -238,6 +259,9 @@ class OperationHandle:
         )
 
     def release(self) -> "Result":
+        return self._release(False)
+
+    def _release(self, omit):
         if self._released:
             return self.receipt()
         # Keep the business receipt before the server removes its record.
@@ -245,13 +269,10 @@ class OperationHandle:
             receipt = self.receipt()
             if not receipt.ok:
                 return receipt
-        result = self._execute(
-            "operation.release", {"operation_ref": self._operation_ref}
+        return self._execute(
+            "operation.release", {"operation_ref": self._operation_ref,
+                                  **self._result_projection("operation.release", omit)}
         )
-        if result.ok:
-            self._released = True
-            self._persist(result._machine_payload)
-        return result
 
     def wait(self, *, timeout=None, poll_seconds=0.1, until=None, on_observation=None):
         """Start accepted work once, then collect progress without replaying it.
@@ -260,6 +281,10 @@ class OperationHandle:
         session. Completion returns the terminal receipt, including failures.
         A timeout retains custody and does not cancel native work.
         """
+        return self._wait(timeout, poll_seconds, until, on_observation)
+
+    def _wait(self, timeout, poll_seconds, until, on_observation, first_status=None, *, poll_from_start=False,
+              omit_terminal_result=False):
         if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
                                     or not math.isfinite(timeout) or timeout <= 0):
             raise UsageError(code="operation_timeout_invalid", message="timeout must be positive or None")
@@ -267,7 +292,7 @@ class OperationHandle:
                 or not math.isfinite(poll_seconds) or poll_seconds <= 0):
             raise UsageError(code="operation_poll_interval_invalid", message="poll_seconds must be positive")
         if self._released:
-            return self.receipt()
+            return first_status if first_status is not None else self.receipt()
         deadline = None if timeout is None else time.monotonic() + timeout
         started = time.monotonic()
         calls = {"resume": 0.0, "status": 0.0, "receipt": 0.0, "sleep": 0.0}
@@ -288,10 +313,13 @@ class OperationHandle:
                 calls["receipt"], calls["sleep"], observations)
             return value
 
-        if self._unobserved_accept and self._generation is not None and until is None and on_observation is None:
+        resume = (lambda: self._resume(True)) if omit_terminal_result else self.resume
+        if first_status is not None:
+            result = first_status
+        elif self._unobserved_accept and self._generation is not None and until is None and on_observation is None:
             # resume validates custody/generation before native work. Terminal
             # operations return their snapshot without replaying work.
-            result = timed("resume", self.resume)
+            result = timed("resume", resume)
             error = result.error
             if not result.ok and isinstance(error, Mapping) and error.get("code") == "operation_generation_mismatch":
                 # The owner rejects this mismatch before mutation; refresh once
@@ -304,6 +332,21 @@ class OperationHandle:
         while result.ok:
             observations += 1
             payload = result._machine_payload
+            if (omit_terminal_result and payload.get("terminal") and
+                    "latest_signal" not in payload and on_observation is not None):
+                # A deferred command may return a large animation report.
+                # Download it on the receipt once. Preserve the terminal
+                # observer's snapshot envelope and its usual signal fields.
+                receipt = terminal_receipt()
+                terminal = receipt._machine_payload if receipt.ok else None
+                if (isinstance(terminal, Mapping) and terminal.get("operation_ref") == payload.get("operation_ref")
+                        and terminal.get("generation") == payload.get("generation")
+                        and "latest_signal" in terminal):
+                    result = copy(result)
+                    result._set_snapshot({**result._machine_response, "payload": {
+                        **payload, "latest_signal": terminal["latest_signal"]}})
+                on_observation(result)
+                return receipt
             if on_observation is not None:
                 on_observation(result)
             if payload.get("terminal"):
@@ -316,18 +359,40 @@ class OperationHandle:
                                  diagnostic={"recovery_name": self.recovery_name, "retry_safe": False})
             if payload.get("error_code") == "native_stop_pending_deadline_exceeded":
                 return result
-            result = timed("resume", self.resume)
+            previous_resume = calls["resume"]
+            result = timed("resume", resume)
+            if first_status is not None:
+                first_status = None
+                if not result.ok and (result.error or {}).get("code") == "operation_generation_mismatch":
+                    # Another client advanced the recovered generation. Read its
+                    # actual status before attempting any further native work.
+                    result = timed("status", self.status)
+                    continue
             if result.ok and not result._machine_payload.get("terminal"):
-                timed("sleep", lambda: time.sleep(poll_seconds))
+                delay = poll_seconds
+                if poll_from_start:
+                    # The game thread may have spent an entire poll interval publishing the selected assets.
+                    delay = max(0.0, delay - (calls["resume"] - previous_resume))
+                    if deadline is not None:
+                        delay = min(delay, max(0.0, deadline - time.monotonic()))
+                if delay:
+                    timed("sleep", lambda: time.sleep(delay))
         return result
 
     def finish(self, *, timeout=None, poll_seconds=0.1, on_observation=None):
         """Collect the terminal receipt and release this operation's resources."""
-        receipt = self.wait(timeout=timeout, poll_seconds=poll_seconds, on_observation=on_observation)
-        if not receipt.ok or receipt._machine_payload.get("schema") != "uai.long_running.receipt.v1":
+        # Final-only consumers fetch the full terminal signal on receipt.
+        # Keep the original snapshots for observers and interactive sessions.
+        final_only = on_observation is None and self._runtime_session is None
+        receipt = self._wait(timeout, poll_seconds, None, on_observation,
+                             poll_from_start=final_only, omit_terminal_result=final_only)
+        return self._release_after_wait(receipt)
+
+    def _release_after_wait(self, receipt):
+        if self._released or not receipt.ok or receipt._machine_payload.get("schema") != "uai.long_running.receipt.v1":
             return receipt
         release_started = time.monotonic()
-        released = self.release()
+        released = self._release(True) if self._terminal_receipt is not None and self._runtime_session is None else self.release()
         logging.getLogger(__name__).debug("uai operation release total=%.6f", time.monotonic() - release_started)
         return receipt if released.ok else released
 
@@ -338,6 +403,9 @@ class OperationHandle:
         Non-command jobs keep using finish() and their domain-specific receipt.
         A timeout keeps the same recovery record; this never resubmits the command.
         """
+        return self._finish_result(timeout, poll_seconds, on_observation)
+
+    def _finish_result(self, timeout=None, poll_seconds=0.1, on_observation=None, first_status=None, *, poll_from_start=False):
         from .errors import ProtocolError
         from .result import Result
 
@@ -350,7 +418,9 @@ class OperationHandle:
             if on_observation is not None:
                 on_observation(observation)
 
-        receipt = self.finish(timeout=timeout, poll_seconds=poll_seconds, on_observation=collect)
+        receipt = self._release_after_wait(self._wait(
+            timeout, poll_seconds, None, collect, first_status, poll_from_start=poll_from_start,
+            omit_terminal_result=self._runtime_session is None))
         validation_started = time.monotonic()
         collect(receipt)
         receipt.raise_for_error()
@@ -486,7 +556,8 @@ class OperationNamespace:
 
     def recover(self, name: str) -> OperationHandle:
         """Recover the original operation, including a lost initial response."""
-        return self._recover(name)
+        handle, _ = self._recover(name)
+        return handle
 
     def _recover(self, name: str, *, allow_durable=False):
         saved = custody.load(self._client, name)
@@ -504,7 +575,7 @@ class OperationNamespace:
                 self._raise_recovery_error(name, result)
             if result._machine_payload.get("schema") == "uai.long_running.durable_recovery.v1":
                 if allow_durable:
-                    return result
+                    return None, result
                 self._raise_recovery_error(name, result)
             state = result._machine_payload
         handle = self._from_machine_state(state)
@@ -519,17 +590,19 @@ class OperationNamespace:
                     return (value.get("code") == "durable_recovery_custody_available"
                             or any(has_custody_notice(child) for child in value.values()))
                 return isinstance(value, (list, tuple)) and any(has_custody_notice(child) for child in value)
-            if (allow_durable and not handle.receipt().durable_journals
+            released_receipt = handle.receipt() if allow_durable else None
+            if (released_receipt is not None and not released_receipt.durable_journals
                     and has_custody_notice(handle._terminal_receipt) and saved.get("request", {}).get("request_id")):
                 recovered = self._client._execute_operation_lifecycle("operation.recover", saved["request"])
                 if recovered.ok and recovered.durable_journals:
                     handle._durable_journals = recovered.durable_journals
                     handle._persist()
                     if recovered._machine_payload.get("schema") == "uai.long_running.durable_recovery.v1":
-                        return recovered
+                        return None, recovered
+                    released_receipt = handle.receipt()
                 else:
                     self._raise_recovery_error(name, recovered)
-            return handle
+            return handle, released_receipt
         result = handle.status()
         if not result.ok:
             if (result._machine_response.get("error", {}).get("code") == "operation_not_found"
@@ -537,16 +610,16 @@ class OperationNamespace:
                     and handle._terminal_receipt.get("payload", {}).get("cleanup_complete") is True):
                 handle._released = True
                 handle._persist()
-                return handle
+                return handle, None
             if allow_durable and saved.get("request", {}).get("request_id"):
                 recovered = self._client._execute_operation_lifecycle("operation.recover", saved["request"])
                 if (recovered.ok and recovered._machine_payload.get("schema")
                         == "uai.long_running.durable_recovery.v1"):
-                    return recovered
+                    return None, recovered
                 if not recovered.ok:
                     self._raise_recovery_error(name, recovered)
             self._raise_recovery_error(name, result)
-        return handle
+        return handle, result
 
     @staticmethod
     def _raise_recovery_error(name, result):
@@ -575,25 +648,7 @@ class OperationNamespace:
         """
         result = self._client._execute_operation_lifecycle("operation.discover", {})
         result.raise_for_error()
-        entries = []
-        for entry in result._machine_payload.get("operations", []):
-            operation_id = entry["operation_id"]
-            name = "discovered-" + hashlib.sha256(operation_id.encode("utf-8")).hexdigest()[:16]
-            path = _recovery_path(self._client, name)
-            record = custody.load(self._client, name) if path.exists() else {
-                "schema": "uai.operation.custody/2", "state": {}, "released": False,
-                "request": {"command_id": entry.get("command_id", "")},
-            }
-            if record.get("discovered_operation_id", operation_id) != operation_id:
-                raise UsageError(code="operation_discovery_name_collision",
-                                 message="the local discovery name belongs to another operation")
-            record["discovered_operation_id"] = operation_id
-            record["subject_ref"] = entry.get("subject_ref", "")
-            record = custody.with_observation(record, entry)
-            custody.store(self._client, name, record,
-                          expected_ref=record.get("state", {}).get("operation_ref"))
-            entries.append(custody.summary(name, record))
-        return entries
+        return custody.observe_discoveries(self._client, result._machine_payload.get("operations", []))
 
     def takeover(self, name):
         """Explicitly replace custody; the previous handle can no longer mutate."""
@@ -614,7 +669,7 @@ class OperationNamespace:
 
     def forget_checkpoint(self, name: str) -> None:
         """Remove local custody only; does not cancel or release the server operation."""
-        _recovery_path(self._client, name).unlink(missing_ok=True)
+        custody.forget(self._client, name)
 
     def plan_execute(self, steps, on_error, atomicity):
         return self._generated.plan_execute(steps, on_error, atomicity)

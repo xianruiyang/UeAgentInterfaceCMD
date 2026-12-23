@@ -1,11 +1,15 @@
 # T18 Niagara HJSON domain
 
+Use the folder candidate to open a new Niagara System or Emitter draft, or open a saved asset by package. Commit edited business files through `asset.apply`. To duplicate an existing template with native compile and settle, use `niagara.asset.duplicate`.
+
+## Existing workspace carrier and domain mechanics
+
 `niagara-domain-provider` is the sole `content_graph.*` domain provider for
 `/Script/Niagara.NiagaraSystem`, `/Script/Niagara.NiagaraEmitter`, and
 `/Script/Niagara.NiagaraScript`. The import schema is
 `uai.niagara.edit/1`.
 
-The public SDK uses `client.niagara.module_candidates(...)`,
+The explicit workspace workflow uses `client.niagara.module_candidates(...)`,
 `client.content_graph.import_inline(...)` for new documents, and
 `workspace.import_changes()` for an exported workspace. Use
 `client.query.command_search(...)`, the generated SDK and the formal schema to

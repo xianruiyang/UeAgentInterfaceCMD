@@ -1,10 +1,10 @@
 # T39 EditorProject Operation Authority
 
-The `editor-project-operation` contribution owns seven
-`editor_project.*.update` identities. Five remain active: config-section,
-device-profile, platform-config, project-settings and scalability-group updates.
-Localization-target and StringTable updates are centrally dormant; their
-registered HJSON profiles are the normal authoring surface. Every
+The `editor-project-operation` contribution owns exactly the seven
+`editor_project.*.update` identities assigned to its domain. Five remain active:
+config-section, device-profile, platform-config, project-settings and scalability-group
+updates. Localization-target and StringTable updates are centrally dormant because
+their registered HJSON profiles are now the normal authoring surface. Every
 frozen contract reports `editor-project-operation-owner`; no namespace or
 catch-all fallback adds commands.
 
@@ -23,16 +23,16 @@ change fails before mutation; `state_unknown` is not safe for automatic replay.
 
 ## Public SDK and CLI
 
-The generated catalog retains the compatibility identities; only active
-commands belong in the named `editor_project` namespace. Callers import only
-`uai`, use `uai.connect_project()` for the local project and call methods such as
-`client.editor_project.config_section_update(...)`. For Localization and
-StringTable editing, obtain `workspace = client.content_graph.export_workspace(...)`,
-edit its ordinary HJSON files and call `workspace.import_changes()`.
-Generic `client.execute(...)`,
-exact `client.execute_exact(...)`, and `ueagentinterfacecmd exec` reuse the same generated
-catalog, Client, Protocol and Transport. No T39-specific Python module remains
-authoritative.
+The generated catalog retains all seven identities. Only the five active
+identities belong in the named methods of the default `editor_project`
+namespace. Callers import only `uai`, use `uai.connect_project()` for the local project and
+call methods such as `client.editor_project.config_section_update(...)`. Localization
+and StringTable edits use `workspace = client.content_graph.export_workspace(...)`,
+ordinary HJSON editing and `workspace.import_changes()`; their old exact handlers
+remain compatibility-only behind the central dormant lifecycle. Generic
+`client.execute(...)`, exact compatibility dispatch, and `ueagentinterfacecmd exec` reuse the same
+generated catalog, Client, Protocol and Transport. No T39-specific Python module
+remains authoritative.
 
 The five active update methods accept only the readable `target_ref` and typed
 `changes`. The EditorProject target resolver reads the current revision and
@@ -62,11 +62,88 @@ capability requests return `observation`; ordinary queries retain their compact
 sections/settings/values results. After
 the update, repeat `target.read` for independent product readback.
 
+Project-settings discovery hands the native catalog's readable `target_ref` to
+the caller. `project_settings.index` exposes it on eligible section rows and
+manifest entries; `project_settings.page` exposes it on the page and
+`section_info`. It is optional: a custom page, missing settings object or a page
+outside the existing authoring catalog does not acquire a writable target merely
+because its properties can be inspected. Existing page fields remain unchanged.
+Use the returned reference, then obtain the actual typed fields through the
+existing action:
+
+```python
+page = client.project.settings(input={
+    "editor_project_capability": "project_settings.page",
+    "parameters": {"section_id": section_id_from_index},
+})
+target_ref = page.payload["observation"]["target_ref"]
+typed = client.project.settings(input={
+    "editor_project_capability": "target.read",
+    "parameters": {"target_ref": target_ref},
+})
+# typed.payload["observation"]["fields"] carries field_ref/type_id/canonical_value.
+```
+
+Absence of `target_ref` is not permission to derive a URI from `section_id` or
+`settings_object_path`. These queries observe settings/configuration, not a
+renderer's runtime CVar or the final anti-aliasing mode of a view.
+The page's inspection `properties[]` can contain kinds absent from the typed
+authoring `fields[]`; only returned field references and types are usable for
+the update. Returning a target reference does not add new writable field kinds.
+
+Scalar config enums (`FEnumProperty` and enum-backed `FByteProperty`) use the
+additive typed field `type_id: "uai.value.enum.v1"`. Its `canonical_value` is the
+ordinary enum record `{"selected": "<native enum name>"}`. The same returned
+field contains `descriptor`, with the shared `type.kind: "enum"`, `enum_path`,
+constraints and `candidates_header`/`candidates` rows. Select an actual candidate
+name from that descriptor; integers are not enum selections. Hidden entries and
+the native MAX sentinel are not authoring candidates. Bitmasks and fixed arrays
+are outside this scalar addition. Existing boolean, string and integer fields
+keep their existing shapes.
+
+```python
+# enum_field is one actual fields[] row from target.read; selected_name is a
+# name from that row's descriptor candidate table, not a display label.
+result = client.editor_project.project_settings_update(
+    target_ref=target_ref,
+    changes=[{
+        "field_id": "properties", "presence": "set",
+        "value": {
+            "type_id": "uai.editor_project.settings_property_changes.v1",
+            "canonical_value": [{
+                "field_ref": enum_field["field_ref"], "presence": "set",
+                "type_id": enum_field["type_id"],
+                "value": {"selected": selected_name},
+            }],
+        },
+    }],
+)
+```
+
+Enums retain the project-config/catalog and native edit-declaration boundaries.
+`EditCondition` metadata has the shared property's Details UI meaning; it is not
+a new settings-specific permission parser. Native `PreEditChange` /
+`PostEditChangeProperty`, scoped config persistence and independent disk readback
+remain in the existing update path. The expected state and native value use the
+same enum codec normalization. Unknown names retain codec diagnostics; native
+PostEdit normalization is verified rather than silently reported as the desired
+value. A setting's restart requirement comes from its native metadata/owner, not
+from the enum type. Configuration readback still does not directly observe a
+view's runtime CVar or final rendering mode.
+
+Persistence merges the native config values changed by the operation and its
+callbacks into the existing file; unrelated sections and keys are retained.
+Config-document targets use the same section-preserving staging owner. Persisted
+settings snapshots retain their registered canonical target identity. A failed
+verification keeps the native rollback state until recovery has run; rollback
+is confirmed only after native values/cache and the whole-file durable backup
+have been restored. Unconfirmed recovery remains `state_unknown`.
+
 ```text
 ueagentinterfacecmd exec editor_project.config_section.update --params-json '{"changes":[{"field_id":"entries","presence":"set","value":{"type_id":"uai.editor_project.config_entry_map.v1","canonical_value":{"UAI_StrictV2_T39":"public-write"}}}],"target_ref":"uai://editor-project/v1/config-section/game/%2FScript%2FEngineSettings.GeneralProjectSettings"}'
 ```
 
-For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
+For unknown command names or parameter shapes, follow [public command discovery](../../../../UeAgentInterfaceCMD/docs/PYTHON_SDK_AND_CLI.md#command-discovery).
 Search matches only positive tokens from command IDs, registered keywords and
 registered synonyms; call the selected generated method by name.
 
@@ -89,11 +166,3 @@ Put the exact action in `input.editor_project_capability` and its historical
 parameters in `input.parameters`. File-output parameters are provenance only:
 the Query route forces `write_file=false` and `write_files=false` and never
 writes a server-side export file.
-
-Canonical reads and capability reads are separate input shapes: canonical
-fields such as `section_id`/`config_scope` belong at the input root only when no
-capability is selected. A capability request supplies its action parameters
-once, inside `parameters`; do not duplicate canonical fields at the root.
-For example, `project.settings` accepts
-`{"editor_project_capability":"project_settings.page","parameters":{"section_id":"<id returned by project_settings.index>"}}`
-as its `input` object.

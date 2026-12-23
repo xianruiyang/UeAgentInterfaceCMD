@@ -2,77 +2,25 @@
 
 When the command is unknown, use positive-keyword `client.query.command_search(...)`,
 then `client.query.command_usage([...])` for the selected exact command IDs.
-The ordinary workspace authoring path uses the public SDK:
+Use the public asset draft for full or scene-focused editing.
 
 ```python
-workspace = client.content_graph.export_workspace(
-    target,
-    name="level_edit",
-    profile_id="llm_authoring",
-)
-
-# Edit only model-visible HJSON under workspace.path.
-result = workspace.import_changes()
+opened = client.asset.open(at=target, profile_id="scene_editing")
+opened.raise_for_error()
+draft = opened.payload["draft"]
+# Read level.hjson and edit the relevant Actor file under draft.
+client.asset.apply(drafts=[draft], mode="check").raise_for_error()
+# With the target map current, inspect the proposed placement when needed.
+context = client.world.scene_context(input={"workspace_root": draft, "surface_overlap": "exists"})
+context.raise_for_error()
+client.asset.apply(drafts=[draft]).raise_for_error()
 ```
 
-Export returns the managed workspace handle. Successful semantic directory Import
-returns `status: succeeded` with `workspace_refresh`; the refreshed directory contains
-the standard exported shape and current baseline. Read that directory for newly created
-items instead of routinely exporting again. Edit only model-visible HJSON and
-leave `.uai/` unchanged: its manifest, captured baseline files, identities, baseline
-content/edit hashes and fingerprints are machine-owned. Import recomputes the
-edited unit hashes and semantic fingerprint. Directory Import recovers target and concurrency
-context from the hidden manifest; `single_file` and `inline` are create-only with a server-side
-missing expectation. Do not extract one structure fragment and submit it as `single_file` or `inline`.
-Python contains no Level parser, planner, factory, transaction, persistence or
-readback implementation.
+Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](../../../Plugins/UeAgentInterface/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
 
-For basic placement, mesh/material replacement, native light intensity/radius and
-PostProcessVolume settings, opt into the Level profile:
+For a proposed placement in the current editor map, pass the selected draft directory as `input.workspace_root` to either scene query. An explicit region limits the analysis. An `exists` result can stop at the first observed overlap. If the draft or its relevant native inputs change, query it again for current evidence.
 
-```python
-workspace = client.content_graph.export_workspace(
-    target, name="level_scene", profile_id="scene_editing",
-)
-workspace.result.raise_for_error()
-# Edit the exported scene values or membership; retain unedited Settings fields/override flags.
-result = workspace.import_changes()
-result.raise_for_error()
-```
-
-The default remains `llm_authoring`. `scene_editing` keeps Actor/component structure
-and basic placement/render/lighting properties; the exact native class/field scope is maintained in
-[Plugin T26](../../../Plugins/UeAgentInterface/docs/active/t26_level_world_domain.md#optional-scene-editing-profile).
-Unexported properties are preserved, not reset. Import recovers this profile from
-the workspace and refreshes in the same profile; do not add an import parameter or
-change machine files. Use a separately named full workspace when other fields are
-needed. Neither workspace tracks edits made through the other: consume current
-refreshes or re-export if a baseline is stale. Recovery/persistence can still capture
-full state internally; this is not a promise that every import stage becomes narrow.
-
-### Read a proposed scene and analyze geometry before applying
-
-The optional read-only analysis path uses the same native preparation as directory
-Import. It does not apply the HJSON or execute Blueprint construction in a temporary
-World. A context query is useful for design decisions; geometry analysis can also be
-called directly:
-
-```python
-context = workspace.scene_context(limit=40)
-overlap = context.geometry_overlap(limit=40)  # shares the preparation and snapshot
-print(overlap.result.payload["analysis"])
-# Read another page or one object's facts without exporting the level again.
-page = overlap.geometry_overlap(offset=40, limit=40)
-# After deciding whether the geometry facts are intended:
-result = workspace.import_changes(analysis=overlap)
-```
-
-After editing HJSON again, call `workspace.scene_context()` or
-`workspace.geometry_overlap()` again. An existing handle identifies its analyzed
-version; it is not a request to reinterpret newly edited files. `analysis=` binds
-the actual normalized operation, relevant live objects, assets and neighborhood
-membership. A stale or superseded reference must be analyzed again. Ordinary
-`workspace.import_changes()` remains available with its existing semantics.
+The older directory-workspace examples in this reference use a compatibility handle named `workspace`. Its `scene_context()` and `geometry_overlap()` can share prepared analysis and its paged results. Its explicit `import_changes(analysis=overlap)` validates the analyzed version against the changed input, relevant objects, assets and neighborhood. The asset draft takes the directory returned by `asset.open` and commits through `asset.apply`.
 
 For the current loaded scene, the two exact command IDs are `world.scene_context`
 and `world.geometry_overlap`. Supply `input.targets` with exact Actor/component
@@ -91,6 +39,66 @@ result.raise_for_error()
 analysis = result.payload["analysis"]
 ```
 
+To list objects intersecting a modeled solid in the **current loaded world**, pass the
+exact Actor or component reference (for a particular ISM/HISM placement use the
+returned `object_ref` ending in `#instance:N`).
+
+```python
+result = client.world.scene_context(input={"volume_ref": solid_actor_ref, "limit": 40})
+if result.operation:
+    result = result.operation.finish_result()
+result.raise_for_error()
+analysis = result.payload["analysis"]
+```
+
+The reference must resolve to one closed, nondegenerate StaticMesh LOD0 or current
+DynamicMesh. An editable boolean supplies its evaluated mesh, including its holes.
+The selected placement is excluded. The query first narrows by bounds, then
+examines mesh surface contact (including touching), component containment in
+either direction, and the actual root position of actors without mesh components.
+The latter have `representation: actor_location`. Source LOD0, dynamic triangles
+and local Landscape heightfield cells are geometric representations; a deformed
+or unavailable mesh is listed in `volume.unresolved_objects` when its geometry
+cannot be established. The rows in `objects` identify component/instance and
+`actor_ref`; deduplicate by `actor_ref` for an actor list. Each row has a
+`volume_match`. Check `status` and `volume.coverage_complete` before interpreting
+an empty page. An open, ambiguous or unverifiable source cannot certify a volume.
+
+`analysis_ref`, `offset`, `limit` and optional exact `object_ref` page the same
+snapshot, including unresolved rows. A changed placement, relevant source revision
+or changed dynamic mesh invalidates it. Optional `triangle_budget` limits pair
+and containment probes. This live query is an alternative to `regions` or
+`targets`; Level workspace analysis continues to use its draft scope.
+
+To look for surfaces that overlap **inside** those boxes, add `"region_mode": "exists"`. Use `"fragments"` for grouped results, `include_contours=True` for sampled world polygons, or `highlight_seconds=3` for temporary Editor outlines. The detector compares distinct loaded StaticMesh/ISM/HISM placements, DynamicMesh components and Landscape tiles. A single placement's internal triangles are outside this check. DynamicMesh neighbors contribute current source triangles in their actual world transform. The report gives per-box areas, confirmed fragments, near candidates and budget status. Read `region_source_count`, `region_geometry_snapshot_count`, `region_source_status` and the paged `coverage` rows for each component’s class, identity and state. A stopped or partially covered search can report `undetermined`. Final rendered depth behavior depends on the view, materials and LOD.
+
+Both the region query and the optional draft surface report require same-facing world surfaces for confirmed and near results. Opposite sides contribute no area, even for a two-sided material. Component and instance transforms affect winding; a mirrored Nanite-capable instance with unresolved raster-path facing is listed as incomplete coverage.
+
+For a Level edit, the four public operations are `content_graph.export_workspace`, `world.scene_context`, `world.geometry_overlap` and `content_graph.import_workspace`. To include a detailed surface report in the second operation:
+
+```python
+context = workspace.scene_context(surface_overlap="fragments", include_contours=True)
+analysis = context.result.payload["analysis"]["surface_overlap"]
+```
+
+The result has `state="proposed"`. The context still returns its normal object and neighborhood rows. `surface_overlap="exists"` stops after the first confirmed overlap; `"fragments"` reports grouped samples. Passing `regions` clips the report to those boxes. Omitting `surface_overlap` keeps context lightweight. The report shares the draft preparation with the context. Its limits and incomplete coverage are reported separately. An explicit `context.geometry_overlap()` retains its existing independent geometry analysis, and `workspace.geometry_overlap(region_mode="fragments")` can inspect the draft directly. `workspace.import_changes()` applies the edit. Pass `analysis=context` only to bind the import to that snapshot.
+
+For an explicitly requested check of current editor MainPass geometry, add
+`"geometry_scope": "main_pass_eligible"` inside `input`. The default `all` keeps
+general geometry and full metadata binding unchanged. The opt-in scope filters
+registered primitives with native `IsVisible()`, an owner not hidden in the editor,
+and `bRenderInMainPass` before triangle capture; it does
+not imply viewport visibility or final render geometry. It cannot be combined
+with `workspace_root` or changed while reusing an `analysis_ref`.
+Unsupported eligible primitives remain capture-time coverage omissions, so moving
+particle bounds do not stale the known geometry subset. Consumed geometry,
+qualification and related qualified membership changes still invalidate it.
+`geometry_candidate_count`, `scope_filtered_count`, `scope_uncovered_count` and
+paged `coverage` make the restricted coverage explicit. A context projection of
+that ref returns geometry consumers, not complete neighbor metadata. Targets add
+their bounds to the neighborhood; combining regions and targets is not an
+intersection filter. Use ordinary `scene_context` for a complete metadata query.
+
 `payload.analysis` contains counts, timings, paged `objects` or `facts`, and
 explicit coverage/limitations. Reuse the returned `analysis_ref` in either command
 for another projection/page; `object_ref` filters one exact object. Each of objects,
@@ -99,6 +107,11 @@ Names are navigation data, not a statement of narrative purpose. Geometry facts
 are not pass/fail design judgments or proof of visible Z-fighting. See
 [the native contract](../../../Plugins/UeAgentInterface/docs/active/t26_level_world_domain.md#scene-context-and-geometry-analysis)
 for representations, ratios, unsupported cases and resource bounds.
+
+Completed geometry snapshots retain their materialized facts, totals, coverage
+and binding metadata for paging; they do not pin consumed raw mesh/BVH buffers.
+The shared mesh-version cache remains reclaimable. Genuine live geometry budget
+failures remain explicit incomplete coverage.
 
 A successful bound import also returns `payload.scene_analysis`. It distinguishes
 the saved mutation from the post-apply comparison. `geometry_recheck_required`
@@ -125,11 +138,48 @@ or a loaded associated sub-map, preserving world placement. Consume refreshed
 identities after a native move. Hidden loaded sub-map Actors/Components are editable.
 The shared transaction saves source and target maps and verifies reloaded state.
 
+For spatial streaming, place native Level Streaming Volume Actors in the
+persistent map using the normal `world.actor_candidates` placement workflow.
+Use the returned candidate so Unreal's box-volume factory builds the brush.
+Position and scale the volumes with their Actor transforms. Once placed, copy
+their actual Actor paths into the desired sub-map's `streaming_volumes` list:
+
+```hjson
+streaming_levels: {
+  "/Game/Maps/L_East": {
+    streaming_class: /Script/Engine.LevelStreamingDynamic
+    initially_loaded: false
+    initially_visible: false
+    streaming_volumes: [
+      "/Game/Maps/L_Main.L_Main:PersistentLevel.LevelStreamingVolume_0"
+    ]
+  }
+}
+```
+
+Omit `streaming_volumes` to retain the current bindings. An explicit empty list
+unbinds every volume from this sub-map. A volume may control several sub-maps.
+Use its existing reflected Actor properties to set `StreamingUsage`,
+`bDisabled` and `bEditorPreVisOnly`. Choose Dynamic for a sub-map that should
+unload in play; an Always Loaded class retains its own residency policy.
+
 In the Editor, associated legacy sub-maps remain loaded; `editor_visible` is not
 a runtime streaming request. `world.streaming_levels` separately reports actual
 `loaded`/`visible`, `editor_visible`, requested `should_be_loaded`/`should_be_visible`,
 and Dynamic `initially_loaded`/`initially_visible`. Runtime behavior requires its
 own validation. The Level transform uses centimeters and pitch/yaw/roll degrees.
+
+`world.streaming_levels(input={"level_packages":["/Game/Maps/L_East"]})` also
+returns the native class and each bound volume's `actor_path`, `usage`,
+`disabled` and `editor_preview_only`. Optionally include `volume_points_cm`,
+e.g. `[{"components":[500,0,75]},{"components":[1200,0,75]}]`, in the input.
+Each volume's `contains_points` returns native brush containment in input order
+in world centimeters. A null entry means brush distance could not be evaluated.
+The point test measures shape. Runtime streaming further considers local player
+viewpoints, usage, preview and disable settings, and unload timing.
+For actual game-state readback, use `context={"state_plane":"runtime_instance",
+"world_identity":"<live game World object path>"}`. With only an Editor World
+available this query reports `streaming_runtime_world_unavailable`.
 
 For an ordinary saved map, use the native `partition-convert` WorldBuild policy
 described in [T59](t59_world_command_migration.md). It creates a separate `_WP` map;
@@ -167,14 +217,17 @@ array of asset references, with the normal Level save/reload transaction. Initia
 runtime state is configuration; temporary Editor loading/visibility uses the
 `data-layer-editor-state` session in T59 and is restored on close.
 
-For staged read-only inspection, `content_graph.structure` returns the `actors`
+For staged read-only inspection, the `structure` section of `content_graph.compound` returns the `actors`
 container and each Actor's `actors/<actor-key>/components` container.
-`content_graph.items` uses the same Actor keys as the exported HJSON and the
+The `items` section of `content_graph.compound` uses the same Actor keys as the exported HJSON and the
 native Component names within their Actor container. Pass the returned
 container and item names directly to subsequent queries; duplicate Component
 names across Actors require the container scope. Actor items also provide
-`object_ref` for commands that accept a native object reference.
-`content_graph.properties` selects these names through `owners` and `containers`.
+`object_ref` for commands that accept a native object reference. Attached Actors
+also return `attachment.parent_object_ref`, including when only the child is
+selected. The default compact CLI view uses these paths for generated Actor
+identities. Request `fields: ["name", "managed_id"]` when editing an attachment.
+The `properties` section of `content_graph.compound` selects these names through `owners` and `containers`.
 Results are in `payload.entries`; do not use the internal adapter's
 `owner_ids`/`field_ids` names or expect `payload.items`. Query values locate current
 state; the workspace's typed property documents are the editing contract.
@@ -218,10 +271,9 @@ or another Level-specific HJSON ingress.
 
 To add a Level Actor, call `client.world.actor_candidates(target=target, query=...)`
 with the saved World target and use a supported result. `category` is optional
-placement context. `client.blueprint.component_candidates(...)` instead requires
-a Blueprint/SCS target and cannot discover components for a placed Level Actor.
+placement context. Blueprint SCS queries use `asset.find` at the Blueprint component parent.
 For a placed Level Actor use `client.world.component_candidates(target=actor_object_ref, ...)`,
-where the exact `object_ref` comes from `content_graph.items`. Its Actor-owned
+where the exact `object_ref` comes from the `items` section of `content_graph.compound`. Its Actor-owned
 `components` collection supports instance additions/removals through the same
 workspace import. For independent scene parts, place separate Actors; component
 support does not require or justify a whole-scene Blueprint/container.
@@ -250,8 +302,7 @@ the returned `select` beside `name` and retry. Actor alternatives may use an ass
 not machine paths. `select.folder` identifies the candidate asset's directory, separately
 from the placed Actor's folder. Do not invent selector values.
 
-The `world.actor.candidates` and `blueprint.component.candidates` commands currently
-have no candidate `describe` parameter. A names-only result is not an initial
+`world.actor.candidates` reads the native placement menu. A names-only result is not an initial
 property descriptor. Add known placement fields (`label`, `folder_path`, `level`,
 `transform`) using their current exported shape, in the same first import when
 already known; an extra empty-Actor import is not required just to set placement.
@@ -312,19 +363,19 @@ candidate defaults or add `describe` support to `world.actor.candidates`.
 ## Component properties and same-Actor replacement
 
 Resolve the Actor key, component container, and native component name from
-`content_graph.structure/items`. For example, after those names are known:
+`content_graph.compound (structure/items)`. For example, after those names are known:
 
 ```python
-result = client.content_graph.properties(
+result = client.content_graph.compound(
     target=target,
-    input={
+    input={"section": "properties", "options": {
         "containers": ["actors/<actor-key>/components"],
         "owners": ["<component-name>"],
         "fields": ["StaticMesh", "OverrideMaterials", "BodyInstance"],
-    },
+    }},
 )
 result.raise_for_error()
-entries = result.payload["entries"]
+entries = result.payload["sections"].get("properties", [])
 ```
 
 Replace the placeholders with returned names. Many Actors have a component named
@@ -523,27 +574,26 @@ Sequence bindings, soft references and name-based lookup logic may need their ow
 existing domain entry according to the known consumer; do not blindly replace
 the old string across files.
 
-Do not substitute `asset.relations` (on-disk Asset Registry dependencies), Level
-`content_graph.relations` (membership/component ownership), or
-`reference.origin.resolve` for an Actor incoming-reference query. None currently
-enumerates all reflected Actor-field referencers in a Level.
+`asset.relations` reads on-disk package dependencies. The Level `relations` section of
+`content_graph.compound` reads membership and component ownership. For an incoming
+Actor reference, inspect the reflected field on the known consumer.
 
 For an ordinary reflected Actor reference, obtain the new value through the
 existing query. For example, after creating a part named `NewPrimary`:
 
 ```python
-items = client.content_graph.items(
+items = client.content_graph.compound(
     target=target,
-    input={"containers": ["actors"], "items": ["NewPrimary"],
-           "fields": ["name", "object_ref"]},
+    input={"section": "items", "options": {"containers": ["actors"], "items": ["NewPrimary"],
+           "fields": ["name", "object_ref"]}},
 )
 items.raise_for_error()
-new_actor_ref = items.payload["entries"][0]["object_ref"]
+new_actor_ref = items.payload["sections"]["items"][0]["object_ref"]
 
-reference = client.content_graph.properties(
+reference = client.content_graph.compound(
     target=target,
-    input={"containers": ["actors/RefOwner/components"],
-           "owners": ["MyConstraintComp"], "fields": ["ConstraintActor1"]},
+    input={"section": "properties", "options": {"containers": ["actors/RefOwner/components"],
+           "owners": ["MyConstraintComp"], "fields": ["ConstraintActor1"]}},
 )
 reference.raise_for_error()
 ```
@@ -558,16 +608,7 @@ class; an Actor path cannot substitute for a component path. Existing workspace
 aliases stay bound to retained units when membership changes; a separate fresh
 workspace can choose different aliases for the same native object.
 
-Actor attachment is a separate relation. Query the chosen parent with
-`content_graph.items(target=target, input={"containers": ["actors"],
-"items": ["NewPrimary"], "fields": ["name", "managed_id"]})` and copy the
-returned non-empty `managed_id` into the child's exported
-`General.level_actor.value.attachment.parent_managed_id`. The query reports
-existing managed ownership; it does not assign an ID or make that field editable.
-An Actor without managed ownership returns an empty string and is not a valid
-new parent through this contract. Preserve `socket_name` and the other exported
-fields. Setting the child's `parent_managed_id` to an empty string still detaches
-it. Do not substitute an Actor label, hierarchy key, or `object_ref` for this ID.
+For Actor attachment in an asset draft, locate the parent in the Level and write its returned `{file,key}` position to the child's `state.attachment.parent.at`. Apply the draft and read back the resulting relation in the Actor file.
 
 Explicitly rebind known relationships before or in the supported same-world
 removal import; otherwise native deletion may leave null/unresolved consumers.

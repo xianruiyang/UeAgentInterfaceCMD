@@ -1,5 +1,9 @@
 # T20 AI Behavior HJSON domain
 
+Open the folder candidate to create a Behavior Tree, Blackboard, EQS, Smart Object or StateTree. Set the chosen `create.inputs.schema` for a StateTree. Edit the asset draft and commit with `asset.apply`; native parent, attachment and prototype information remains available through `ai.behavior.candidates`.
+
+## Existing workspace carrier and domain mechanics
+
 `ai-behavior-domain-owner` is the sole public owner for
 `ai.behavior.candidates` and the `uai.ai_behavior.edit/1` domain. Discover candidates
 with `client.ai.behavior_candidates(...)`. Obtain
@@ -99,9 +103,9 @@ and the loaded-native-types candidate coverage boundary. Names from an independe
 export can also select the shared read APIs directly:
 
 ```python
-client.content_graph.items(target, input={"items": [slot_name]})
-client.content_graph.properties(
-    target, {"owners": [slot_name], "fields": ["slot.bEnabled"]})
+client.content_graph.compound(target, input={"section": "items", "options": {"items": [slot_name]}})
+client.content_graph.compound(
+    target, {"section": "properties", "options": {"owners": [slot_name], "fields": ["slot.bEnabled"]}})
 ```
 
 To add a property binding, query `Binding` and use the returned

@@ -18,8 +18,8 @@ Each method forwards one exact manifest request. The equivalent CLI entry is
 or historical alias.
 
 `world.object_transform.read` and `world.object_transform.update` are dormant.
-Read persisted Actor/Component transforms through `content_graph.structure` or
-`content_graph.items`. Export the Level with `client.content_graph.export_workspace(...)`,
+Read persisted Actor/Component transforms through the `structure` or `items` section of
+`content_graph.compound`. In an explicit legacy workspace, export the Level with `client.content_graph.export_workspace(...)`,
 edit the selected transform's declared HJSON fields and apply with `workspace.import_changes()`.
 Use a readable StaticMesh or `ADynamicMeshActor` target for specialized mesh operations;
 revision custody stays inside the service. This does not claim a PIE/runtime query surface.

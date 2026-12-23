@@ -1,9 +1,38 @@
 # Blueprint Surfaces through the default SDK
 
-To create a generic function graph in an existing asset, edit the always-exported
+## Blueprint drafts
+
+Open an ordinary Blueprint with `client.asset.open(at=package)`. The returned
+directory contains `blueprint.hjson`, `components.hjson`, `defaults.hjson` and
+one file per graph. Use the paths and keys in these files. The component tree,
+graph and class defaults can be edited in one draft and submitted together with
+`client.asset.apply(drafts=[draft])`. Use `mode="check"` to preflight the edits.
+
+To create a Blueprint, call `client.asset.find(at={"folder": folder}, want="addable",
+where={"kind": "Blueprint"}, template=True)`. Choose its returned factory and
+supply `inputs.parent`, for example `/Script/Engine.Actor`. Pass that selection
+as `create` to `asset.open`. Commit the draft to save the new asset.
+
+In `blueprint.hjson`, add a function to `graphs` using
+`{kind: "function", name: "OpenDoor"}`. After it is saved, use the graph's
+returned file to query its native action menu. Omitted declarations are preserved.
+Change the declaration's `name` to rename it. Set the entry to `{$delete: true}`
+to request removal. Blueprint's native protection for builtin graphs applies.
+
+In `components.hjson`, an existing component's `name` changes its variable name
+on the same SCS node. To reparent a component with a specific transform policy,
+set its `parent` to `{component: "HingeLeft", keep: "actor"}` or use
+`keep: "relative"`. The saved file contains the settled native parent and relative
+transform. To identify two same-name graph nodes, query their selected graph
+using `want="existing"` and `where={"links": [{"via": "input_from", "pin": "self",
+"to": "Get HingeRight"}]}`. Set an input's `from` array to its desired node and
+output pin locations.
+
+## Existing content-graph workspaces
+
+In the older content-graph workspace, to create a generic function graph, edit the always-exported
 `graph_declarations` map with a readable name and `{ graph_kind: "function_graph" }`.
-Import and read the refreshed workspace before querying `client.blueprint.node_candidates(...)`
-for that new graph and adding its returned node name in a second ordinary import.
+After committing the graph declaration, use `asset.find(want="addable", template=True)` at its graph file and add the returned entry to its indicated collection.
 Export again only if the workspace was not refreshed. Graph-body
 name/kind are read-only references; nodes, pins, edges and layout stay in the
 body. Omit a function or macro declaration to remove that graph; leave its old,
@@ -107,7 +136,7 @@ identities, signature and links are preserved through save/reload and late-failu
 restoration. Cross-asset reference migration and Widget/AnimBlueprint sources
 remain outside this operation.
 
-Omitting a member or a deletable Function/Macro declaration invokes the native
+In the content-graph workspace, omitting a member or a deletable Function/Macro declaration invokes the native
 Blueprint removal lifecycle. Native ownership determines which derived graphs,
 member nodes and connections disappear and which unresolved callers remain for
 compiler diagnostics. Unchanged exported context must not recreate removed
@@ -178,16 +207,8 @@ including prior dirty settings, captured graph/Pin state, and the separate
 original disk contents. For missing Actor Blueprint initialization, failures after
 staging or persisted readback restore object, asset-registry, and disk absence.
 
-For supported node and Component creation, call
-`client.blueprint.node_candidates(...)` or
-`client.blueprint.component_candidates(...)`. For an ordinary component-tree,
-put the readable `name` selector directly in the new stable-map row alongside
-its `parent`; the row key owns the instance name. Known writable initial values
-may accompany that row as the shared `properties` descriptor array. When fields
-are unknown, import the minimal row and read the refreshed property file.
-Subsequent edits use the ordinary properties. Graph nodes retain their exported
-graph-file candidate shape. The server-side format and examples are defined in
-the plugin's `docs/active/t14_blueprint_surfaces.md`.
+For node or Component creation query `client.asset.find(at=position, want="addable", template=True)` at the graph file, drag-from pin or SCS parent. Apply the returned entry in its indicated collection and read its resulting native fields after commit.
+
 Do not derive class aliases, spawners, factories,
 or duplicate native mutation fields. The server re-enumerates the same native
 menu immediately before write and invokes the resolved native action.

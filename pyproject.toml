@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ueagentinterfacecmd"
-version = "0.5.0"
+version = "0.6.0"
 description = "Transport-neutral Python SDK and CLI for UeAgentInterface"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,7 +14,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-authoring = ["hjson>=3.1,<4"]
+authoring = ["hjson>=3.1,<4", "PyYAML>=6"]
+animation = ["numpy", "scipy"]
 
 [project.scripts]
 ueagentinterfacecmd = "uai_cli.main:main"

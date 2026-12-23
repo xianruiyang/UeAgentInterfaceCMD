@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
+import json
 from pathlib import Path, PurePosixPath
 import logging
 import re
@@ -19,6 +21,58 @@ if TYPE_CHECKING:
 
 # Retain the user's ASCII workspace naming policy for UE path compatibility.
 _NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+_COMPONENT_ROW = re.compile(r"[ \t\r\n]*\{ components: (\[[-+0-9.eE, ]+\]) \}")
+_ARRAY_END = re.compile(r"[ \t\r\n]*\]")
+
+
+def load_hjson(path: str | Path) -> Any:
+    """Read a local authoring file, preserving hjson's default order and number types."""
+    import hjson  # optional authoring dependency, never needed by the transport
+
+    text = Path(path).read_text(encoding="utf-8-sig")
+    decoder = hjson.HjsonDecoder(object_pairs_hook=OrderedDict)
+    scanner = getattr(hjson.decoder, "make_scanner", None)
+    if not scanner or not hasattr(decoder, "parse_array"):
+        return decoder.decode(text)
+    normal_array = decoder.parse_array
+
+    def number(token):
+        value = float(token)
+        integer = int(value)
+        return integer if integer == value and abs(value) < 1e10 else value
+
+    # Hook only actual array tokens, never replace text in strings or comments.
+    # The exporter emits dense vector/quaternion rows with JSON numeric payloads.
+    # If any row differs, delegate the entire array at its original position.
+    decode_numbers = json.JSONDecoder(parse_float=number).decode
+
+    def read_array(source, scan_once):
+        data, pos = source
+        rows = []
+        # Constant vector tracks frequently repeat thousands of times. Only
+        # reuse the last exact token in this array and never alias its list.
+        previous = None
+        while match := _COMPONENT_ROW.match(data, pos):
+            token = match[1]
+            if token == previous:
+                components = components.copy()
+            else:
+                try:
+                    components = decode_numbers(token)
+                except (ValueError, OverflowError):
+                    break
+                previous = token
+            rows.append(OrderedDict(components=components))
+            pos = match.end()
+        else:
+            if rows and (end := _ARRAY_END.match(data, pos)):
+                return rows, end.end()
+        return normal_array(source, scan_once)
+
+    decoder.parse_array = read_array
+    decoder.scan_once, decoder.scan_object_once = scanner(decoder)
+    return decoder.decode(text)
 
 
 def _validate_name(name: str) -> None:
@@ -57,7 +111,10 @@ def _finish_hjson_import(client, result, *, recovery_name=None, operation=None):
                 diagnostics.append(diagnostic)
 
     try:
-        business = operation.finish_result(on_observation=collect)
+        if recovery_name is None:
+            business = operation.finish_result(on_observation=collect)
+        else:
+            business = operation._finish_result(on_observation=collect, first_status=result)
         finalize_started = time.monotonic()
         collect(business)
         refresh_pending = business.payload.get("workspace_refresh", {}).get("status") == "pending"
@@ -159,11 +216,11 @@ class HjsonWorkspaceHandle:
         return self._result
 
     def scene_context(self, **options) -> "SceneAnalysisHandle":
-        """Read proposed changes and their neighborhood using the native import preparation."""
+        """Read the draft and its neighborhood. surface_overlap='exists' or 'fragments' adds a read-only surface report."""
         return self._analyze("world.scene_context", options)
 
     def geometry_overlap(self, **options) -> "SceneAnalysisHandle":
-        """Analyze proposed geometry; does not require scene_context first."""
+        """Inspect the unapplied draft. region_mode='exists' or 'fragments' checks the changed regions for overlapping surfaces."""
         return self._analyze("world.geometry_overlap", options)
 
     def _analyze(self, command: str, options) -> "SceneAnalysisHandle":
@@ -230,16 +287,18 @@ class ContentGraphNamespace:
         export_mode=OMITTED,
         workspace_format=OMITTED,
     ) -> HjsonWorkspaceHandle:
-        """Update a complete workspace using the current v4 publication format by default.
+        """Export a complete HJSON workspace.
 
         The default committed mode publishes pending successful HJSON commits for
         supported consumers. Explicit incremental includes external UE changes;
         explicit full rebuilds. Missing committed evidence leaves synchronization
         pending with a diagnostic and never imports external state implicitly.
         Empty directories always initialize fully. No mode replays native imports.
-        The same publisher atomically migrates an existing directory. Explicit
-        workspace_format='v2' or 'v3' retains its legacy fingerprint contract.
-        Old plugin writers must not continue writing a v4 directory.
+        Supported formats are v2 through v6. New destinations default to v6.
+        Omitting the format preserves existing v4, v5 or v6 workspaces. Use an
+        empty destination when selecting a different format.
+        Explicit v2/v3 full exports remain supported. Local directory imports
+        and committed refresh require v4, v5 or v6 with the required data.
         """
         _validate_name(name)
         root = find_project_root(self._client._connection.source_path)
@@ -304,9 +363,9 @@ class ContentGraphNamespace:
     def resume_import(self, recovery_name: str) -> "Result":
         """Get a timed-out import's actual reply without resubmitting its changes."""
         from .result import Result
-        operation = self._client.operation._recover(recovery_name, allow_durable=True)
-        if isinstance(operation, Result):
-            recovered = operation
+        operation, observed = self._client.operation._recover(recovery_name, allow_durable=True)
+        if operation is None:
+            recovered = observed
             response = dict(recovered._machine_response)
             response["ok"] = False
             committed = recovered._machine_payload.get("status") == "committed"
@@ -316,7 +375,7 @@ class ContentGraphNamespace:
                 "asset_applied": committed, "retry_import": False, "retry_safe": False,
                 "recovery_action": "refresh_workspace_without_replaying_import" if committed else "inspect_original_durable_journals"}
             return Result._from_owned_response(response, durable_journals=recovered.durable_journals)
-        result = operation.receipt() if operation._released else operation.status()
+        result = observed if observed is not None else operation.receipt()
         return _finish_hjson_import(self._client, result, recovery_name=recovery_name, operation=operation)
 
     def __getattr__(self, name):

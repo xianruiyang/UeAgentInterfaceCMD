@@ -53,71 +53,6 @@ class AiCommands:
             params,
         )
 
-    def behavior_tree_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "ai.behavior_tree.asset.create",
-            params,
-        )
-
-    def blackboard_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "ai.blackboard.asset.create",
-            params,
-        )
-
-    def eqs_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "ai.eqs.asset.create",
-            params,
-        )
-
-    def smart_object_definition_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "ai.smart_object_definition.asset.create",
-            params,
-        )
-
-    def state_tree_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "ai.state_tree.asset.create",
-            params,
-        )
-
 class AnimationCommands:
     __slots__ = ("_client",)
 
@@ -137,30 +72,6 @@ class AnimationCommands:
         params["package_path"] = package_path
         return self._client.execute(
             "animation.anim_blueprint.layer_interface.asset.create",
-            params,
-        )
-
-    def blend_space_asset_create(
-        self,
-        asset_name: str,
-        *,
-        axes: list[Any] | object = OMITTED,
-        dimension: int,
-        package_path: str,
-        samples: list[Any] | object = OMITTED,
-        skeleton_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        if axes is not OMITTED:
-            params["axes"] = axes
-        params["dimension"] = dimension
-        params["package_path"] = package_path
-        if samples is not OMITTED:
-            params["samples"] = samples
-        params["skeleton_ref"] = skeleton_ref
-        return self._client.execute(
-            "animation.blend_space.asset.create",
             params,
         )
 
@@ -212,21 +123,6 @@ class AnimationCommands:
             params,
         )
 
-    def deformer_graph_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        skeletal_mesh_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        params["skeletal_mesh_ref"] = skeletal_mesh_ref
-        return self._client.execute(
-            "animation.deformer_graph.asset.create",
-            params,
-        )
-
     def ik_probe_candidate_apply(
         self,
         target: str,
@@ -246,38 +142,6 @@ class AnimationCommands:
             params,
         )
 
-    def ik_retargeter_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        source_ik_rig_ref: str,
-        target_ik_rig_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        params["source_ik_rig_ref"] = source_ik_rig_ref
-        params["target_ik_rig_ref"] = target_ik_rig_ref
-        return self._client.execute(
-            "animation.ik_retargeter.asset.create",
-            params,
-        )
-
-    def ik_rig_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        skeletal_mesh_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        params["skeletal_mesh_ref"] = skeletal_mesh_ref
-        return self._client.execute(
-            "animation.ik_rig.asset.create",
-            params,
-        )
-
     def ik_rig_definition_auto_generate(
         self,
         preset: str,
@@ -290,19 +154,6 @@ class AnimationCommands:
         params["target_ref"] = target_ref
         return self._client.execute(
             "animation.ik_rig.definition.auto_generate",
-            params,
-        )
-
-    def mesh_deformer_collection_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "animation.mesh_deformer_collection.asset.create",
             params,
         )
 
@@ -343,6 +194,43 @@ class AnimationCommands:
             params["projection"] = projection
         return self._client.execute(
             "animation.sequence.root_motion.analyze",
+            params,
+        )
+
+    def sequence_surface_intersections(
+        self,
+        sequence: str,
+        skeletal_mesh: str,
+        lod: int,
+        *,
+        start_frame: float | object = OMITTED,
+        end_frame: float | object = OMITTED,
+        step_frames: float | object = OMITTED,
+        event_limit: int | object = OMITTED,
+        tolerance_cm: float | object = OMITTED,
+        volume_error_cm3: float | object = OMITTED,
+        volume_max_refinements: int | object = OMITTED,
+    ):
+        params: dict[str, Any] = {}
+        params["sequence"] = sequence
+        params["skeletal_mesh"] = skeletal_mesh
+        params["lod"] = lod
+        if start_frame is not OMITTED:
+            params["start_frame"] = start_frame
+        if end_frame is not OMITTED:
+            params["end_frame"] = end_frame
+        if step_frames is not OMITTED:
+            params["step_frames"] = step_frames
+        if event_limit is not OMITTED:
+            params["event_limit"] = event_limit
+        if tolerance_cm is not OMITTED:
+            params["tolerance_cm"] = tolerance_cm
+        if volume_error_cm3 is not OMITTED:
+            params["volume_error_cm3"] = volume_error_cm3
+        if volume_max_refinements is not OMITTED:
+            params["volume_max_refinements"] = volume_max_refinements
+        return self._client.execute(
+            "animation.sequence.surface_intersections",
             params,
         )
 
@@ -443,6 +331,27 @@ class AssetCommands:
     ) -> None:
         self._client = client
 
+    def apply(
+        self,
+        drafts: list[Any],
+        *,
+        mode: str | object = OMITTED,
+        scope: str | object = OMITTED,
+        resolve: list[Any] | object = OMITTED,
+    ):
+        params: dict[str, Any] = {}
+        params["drafts"] = drafts
+        if mode is not OMITTED:
+            params["mode"] = mode
+        if scope is not OMITTED:
+            params["scope"] = scope
+        if resolve is not OMITTED:
+            params["resolve"] = resolve
+        return self._client.execute(
+            "asset.apply",
+            params,
+        )
+
     def collection(
         self,
         target: str,
@@ -493,6 +402,40 @@ class AssetCommands:
             params["query"] = query
         return self._client.execute(
             "asset.factory.candidates",
+            params,
+        )
+
+    def find(
+        self,
+        *,
+        at: Any | object = OMITTED,
+        want: str | object = OMITTED,
+        text: str | object = OMITTED,
+        where: dict[str, Any] | object = OMITTED,
+        source: str | object = OMITTED,
+        template: bool | object = OMITTED,
+        select: dict[str, Any] | object = OMITTED,
+        page: int | object = OMITTED,
+    ):
+        params: dict[str, Any] = {}
+        if at is not OMITTED:
+            params["at"] = at
+        if want is not OMITTED:
+            params["want"] = want
+        if text is not OMITTED:
+            params["text"] = text
+        if where is not OMITTED:
+            params["where"] = where
+        if source is not OMITTED:
+            params["source"] = source
+        if template is not OMITTED:
+            params["template"] = template
+        if select is not OMITTED:
+            params["select"] = select
+        if page is not OMITTED:
+            params["page"] = page
+        return self._client.execute(
+            "asset.find",
             params,
         )
 
@@ -570,6 +513,24 @@ class AssetCommands:
         params["target_ref"] = target_ref
         return self._client.execute(
             "asset.object.create",
+            params,
+        )
+
+    def open(
+        self,
+        at: Any,
+        *,
+        create: dict[str, Any] | object = OMITTED,
+        profile_id: str | object = OMITTED,
+    ):
+        params: dict[str, Any] = {}
+        params["at"] = at
+        if create is not OMITTED:
+            params["create"] = create
+        if profile_id is not OMITTED:
+            params["profile_id"] = profile_id
+        return self._client.execute(
+            "asset.open",
             params,
         )
 
@@ -770,30 +731,6 @@ class AudioCommands:
             params,
         )
 
-class AudioMediaCommands:
-    __slots__ = ("_client",)
-
-    def __init__(
-        self,
-        client: CommandExecutor,
-    ) -> None:
-        self._client = client
-
-    def asset_create(
-        self,
-        asset_kind: str,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_kind"] = asset_kind
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "audio_media.asset.create",
-            params,
-        )
-
 class BlueprintCommands:
     __slots__ = ("_client",)
 
@@ -802,39 +739,6 @@ class BlueprintCommands:
         client: CommandExecutor,
     ) -> None:
         self._client = client
-
-    def asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        parent_class_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        params["parent_class_ref"] = parent_class_ref
-        return self._client.execute(
-            "blueprint.asset.create",
-            params,
-        )
-
-    def component_candidates(
-        self,
-        target: str,
-        *,
-        parent: str | object = OMITTED,
-        query: str | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        if parent is not OMITTED:
-            params["parent"] = parent
-        if query is not OMITTED:
-            params["query"] = query
-        return self._client.execute(
-            "blueprint.component.candidates",
-            params,
-        )
 
     def component_events_discover(
         self,
@@ -862,35 +766,6 @@ class BlueprintCommands:
             params,
         )
 
-    def node_candidates(
-        self,
-        target: str,
-        graph_name: str,
-        *,
-        query: str | object = OMITTED,
-        node_name: str | object = OMITTED,
-        node_occurrence: int | object = OMITTED,
-        pin_name: str | object = OMITTED,
-        pin_occurrence: int | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        params["graph_name"] = graph_name
-        if query is not OMITTED:
-            params["query"] = query
-        if node_name is not OMITTED:
-            params["node_name"] = node_name
-        if node_occurrence is not OMITTED:
-            params["node_occurrence"] = node_occurrence
-        if pin_name is not OMITTED:
-            params["pin_name"] = pin_name
-        if pin_occurrence is not OMITTED:
-            params["pin_occurrence"] = pin_occurrence
-        return self._client.execute(
-            "blueprint.node.candidates",
-            params,
-        )
-
 class CaptureCommands:
     __slots__ = ("_client",)
 
@@ -915,6 +790,26 @@ class CaptureCommands:
         params["parameters"] = parameters
         return self._client.execute(
             "capture.image.execute",
+            params,
+        )
+
+    def image_retention(
+        self,
+        action: str,
+        before_utc: str,
+        *,
+        expected_images: int | object = OMITTED,
+        expected_image_bytes: int | object = OMITTED,
+    ):
+        params: dict[str, Any] = {}
+        params["action"] = action
+        params["before_utc"] = before_utc
+        if expected_images is not OMITTED:
+            params["expected_images"] = expected_images
+        if expected_image_bytes is not OMITTED:
+            params["expected_image_bytes"] = expected_image_bytes
+        return self._client.execute(
+            "capture.image.retention",
             params,
         )
 
@@ -1041,153 +936,6 @@ class ContentGraphCommands:
             params["projection"] = projection
         return self._client.execute(
             "content_graph.diagnostics",
-            params,
-        )
-
-    def export_workspace(
-        self,
-        target: str,
-        workspace_path: str,
-        *,
-        profile_id: str | object = OMITTED,
-        export_mode: str | object = OMITTED,
-        workspace_format: str | object = OMITTED,
-        source: dict[str, Any] | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        params["workspace_path"] = workspace_path
-        if profile_id is not OMITTED:
-            params["profile_id"] = profile_id
-        if export_mode is not OMITTED:
-            params["export_mode"] = export_mode
-        if workspace_format is not OMITTED:
-            params["workspace_format"] = workspace_format
-        if source is not OMITTED:
-            params["source"] = source
-        return self._client.execute(
-            "content_graph.export_workspace",
-            params,
-        )
-
-    def import_workspace(
-        self,
-        target: str,
-        source: dict[str, Any],
-        *,
-        analysis_ref: str | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        params["source"] = source
-        if analysis_ref is not OMITTED:
-            params["analysis_ref"] = analysis_ref
-        return self._client.execute(
-            "content_graph.import_workspace",
-            params,
-        )
-
-    def items(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] | object = OMITTED,
-        context: dict[str, Any] | object = OMITTED,
-        projection: dict[str, Any] | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        if input is not OMITTED:
-            params["input"] = input
-        if context is not OMITTED:
-            params["context"] = context
-        if projection is not OMITTED:
-            params["projection"] = projection
-        return self._client.execute(
-            "content_graph.items",
-            params,
-        )
-
-    def properties(
-        self,
-        target: str,
-        input: dict[str, Any],
-        *,
-        context: dict[str, Any] | object = OMITTED,
-        projection: dict[str, Any] | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        params["input"] = input
-        if context is not OMITTED:
-            params["context"] = context
-        if projection is not OMITTED:
-            params["projection"] = projection
-        return self._client.execute(
-            "content_graph.properties",
-            params,
-        )
-
-    def relations(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] | object = OMITTED,
-        context: dict[str, Any] | object = OMITTED,
-        projection: dict[str, Any] | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        if input is not OMITTED:
-            params["input"] = input
-        if context is not OMITTED:
-            params["context"] = context
-        if projection is not OMITTED:
-            params["projection"] = projection
-        return self._client.execute(
-            "content_graph.relations",
-            params,
-        )
-
-    def structure(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] | object = OMITTED,
-        context: dict[str, Any] | object = OMITTED,
-        projection: dict[str, Any] | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        if input is not OMITTED:
-            params["input"] = input
-        if context is not OMITTED:
-            params["context"] = context
-        if projection is not OMITTED:
-            params["projection"] = projection
-        return self._client.execute(
-            "content_graph.structure",
-            params,
-        )
-
-    def summary(
-        self,
-        target: str,
-        *,
-        input: dict[str, Any] | object = OMITTED,
-        context: dict[str, Any] | object = OMITTED,
-        projection: dict[str, Any] | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["target"] = target
-        if input is not OMITTED:
-            params["input"] = input
-        if context is not OMITTED:
-            params["context"] = context
-        if projection is not OMITTED:
-            params["projection"] = projection
-        return self._client.execute(
-            "content_graph.summary",
             params,
         )
 
@@ -1966,30 +1714,6 @@ class MaterialCommands:
             params,
         )
 
-class MaterialInstanceCommands:
-    __slots__ = ("_client",)
-
-    def __init__(
-        self,
-        client: CommandExecutor,
-    ) -> None:
-        self._client = client
-
-    def asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        parent_material_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        params["parent_material_ref"] = parent_material_ref
-        return self._client.execute(
-            "material_instance.asset.create",
-            params,
-        )
-
 class MeshCommands:
     __slots__ = ("_client",)
 
@@ -2194,6 +1918,32 @@ class MeshCommands:
         params["target_ref"] = target_ref
         return self._client.execute(
             "mesh.primitive.cylinder.create",
+            params,
+        )
+
+    def primitive_hemisphere_create(
+        self,
+        *,
+        color: list[Any] | object = OMITTED,
+        latitude_segments: int,
+        longitude_segments: int,
+        material_ref: str | object = OMITTED,
+        placement: dict[str, Any],
+        radius_cm: float,
+        target_ref: str,
+    ):
+        params: dict[str, Any] = {}
+        if color is not OMITTED:
+            params["color"] = color
+        params["latitude_segments"] = latitude_segments
+        params["longitude_segments"] = longitude_segments
+        if material_ref is not OMITTED:
+            params["material_ref"] = material_ref
+        params["placement"] = placement
+        params["radius_cm"] = radius_cm
+        params["target_ref"] = target_ref
+        return self._client.execute(
+            "mesh.primitive.hemisphere.create",
             params,
         )
 
@@ -2842,21 +2592,6 @@ class NiagaraCommands:
             params,
         )
 
-    def emitter_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        source_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        params["source_ref"] = source_ref
-        return self._client.execute(
-            "niagara.emitter.asset.create",
-            params,
-        )
-
     def module_candidates(
         self,
         target: str,
@@ -2897,21 +2632,6 @@ class NiagaraCommands:
         params["target_ref"] = target_ref
         return self._client.execute(
             "niagara.stack.issue_fix",
-            params,
-        )
-
-    def system_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-        source_ref: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        params["source_ref"] = source_ref
-        return self._client.execute(
-            "niagara.system.asset.create",
             params,
         )
 
@@ -2979,19 +2699,6 @@ class PcgCommands:
             params["projection"] = projection
         return self._client.execute(
             "pcg.generated_spatial_data.read",
-            params,
-        )
-
-    def graph_asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "pcg.graph.asset.create",
             params,
         )
 
@@ -3466,24 +3173,6 @@ class TimelineCommands:
     ) -> None:
         self._client = client
 
-    def sequence_create(
-        self,
-        input: dict[str, Any],
-        *,
-        context: dict[str, Any] | object = OMITTED,
-        projection: dict[str, Any] | object = OMITTED,
-    ):
-        params: dict[str, Any] = {}
-        params["input"] = input
-        if context is not OMITTED:
-            params["context"] = context
-        if projection is not OMITTED:
-            params["projection"] = projection
-        return self._client.execute(
-            "timeline.sequence.create",
-            params,
-        )
-
     def track_candidates(
         self,
         target: str,
@@ -3519,19 +3208,6 @@ class UmgCommands:
         client: CommandExecutor,
     ) -> None:
         self._client = client
-
-    def asset_create(
-        self,
-        asset_name: str,
-        package_path: str,
-    ):
-        params: dict[str, Any] = {}
-        params["asset_name"] = asset_name
-        params["package_path"] = package_path
-        return self._client.execute(
-            "umg.asset.create",
-            params,
-        )
 
     def widget_candidates(
         self,
@@ -4389,7 +4065,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="ai.behavior_tree.asset.create",
-            binding_hash="sha256:0af7feec64592b99640ead19b8a71bb69489312fb123ee7611c02f406dc3a596",
+            binding_hash="sha256:82569c99991b6216d9ea1ed1ec452bee58f009addadd7e9aabdd831976981bbd",
             namespace="ai",
             method="behavior_tree_asset_create",
             parameters=(
@@ -4416,11 +4092,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="ai.blackboard.asset.create",
-            binding_hash="sha256:246ed3c8a5c63ead062d7c5d5c8e0fcd58a6432a1b9f2fe32e7d2175460df307",
+            binding_hash="sha256:9f44af57b2be37ec5a6dae89d8773f5bfbdaaa66883869c1bb6aea5acef86332",
             namespace="ai",
             method="blackboard_asset_create",
             parameters=(
@@ -4447,11 +4123,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="ai.eqs.asset.create",
-            binding_hash="sha256:27b474813f5dc0203a97f2660f371e851ed343ccff1c723a93667328547b6040",
+            binding_hash="sha256:a39dc41c635868240a473a956a8cf5da012ffa307ffb5e67ceaf2b842a68a86b",
             namespace="ai",
             method="eqs_asset_create",
             parameters=(
@@ -4478,11 +4154,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="ai.smart_object_definition.asset.create",
-            binding_hash="sha256:a4532309492fd1f19e3b1a80c70dcdb98496015c352df783e0f56057d63dc2f6",
+            binding_hash="sha256:17ffd36dde4ee97483c94b91532566d3e5ec8f35a1c973f15f1cfe098a533470",
             namespace="ai",
             method="smart_object_definition_asset_create",
             parameters=(
@@ -4509,11 +4185,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="ai.state_tree.asset.create",
-            binding_hash="sha256:d64ad0e9b6949005359e0da4f874b332a42bed873e6b455829dcbeebd470934c",
+            binding_hash="sha256:4ee351c096d2b5f2802ea64a26cae578a814bd20ef15ec1026382034ab08c9bb",
             namespace="ai",
             method="state_tree_asset_create",
             parameters=(
@@ -4540,7 +4216,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="animation.anim_blueprint.asset.create",
@@ -4620,7 +4296,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="animation.blend_space.asset.create",
-            binding_hash="sha256:9f1b4921978f3d98f0c174de4ca3aeba905fc1a1dcbd2cf1fde2a02870190ec0",
+            binding_hash="sha256:546d355a9c09b374f09e0d1a08d12c33921bcb24ab050f0729ade07c37681fe2",
             namespace="animation",
             method="blend_space_asset_create",
             parameters=(
@@ -4675,7 +4351,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="animation.blend_space.definition.apply",
@@ -4844,7 +4520,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="animation.deformer_graph.asset.create",
-            binding_hash="sha256:2efbedfb14fd6a8e10fa5266f570b2fe23aa0b4076c7801e001b6d808aca00bc",
+            binding_hash="sha256:416e984ebe182c19c6ae54b7ec079c38f1e71b15ae6f040734bf58543fd6f264",
             namespace="animation",
             method="deformer_graph_asset_create",
             parameters=(
@@ -4878,7 +4554,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="animation.deformer_graph.topology.apply",
@@ -5016,7 +4692,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="animation.ik_retargeter.asset.create",
-            binding_hash="sha256:427107d2ee6cbdde544f4e649456a31c5ba604e6a0e42a572b5b454579810e8d",
+            binding_hash="sha256:921e2745586ea5797032c3240ffc80f8e1fb282528e8124e40b1f654b8f44e9d",
             namespace="animation",
             method="ik_retargeter_asset_create",
             parameters=(
@@ -5057,11 +4733,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="animation.ik_rig.asset.create",
-            binding_hash="sha256:99d3aedcbf9408eb37466722c54cb2e79c1b14529fc2f576512e6ab8d283243d",
+            binding_hash="sha256:456d3ca0ea4e6e9ca15a5a7e942fc8bf165a5d1b662df1a954505d423db274f9",
             namespace="animation",
             method="ik_rig_asset_create",
             parameters=(
@@ -5095,7 +4771,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="animation.ik_rig.definition.auto_generate",
@@ -5137,7 +4813,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="animation.mesh_deformer_collection.asset.create",
-            binding_hash="sha256:dee328196237bef09d5f69148f083b0c10c43c4670b9cfa55d2898985e5e9751",
+            binding_hash="sha256:290b281a21e9f03f2429d8c275d41cfa5b0c41ef0a48fcde4d8f4260241a8b7e",
             namespace="animation",
             method="mesh_deformer_collection_asset_create",
             parameters=(
@@ -5164,7 +4840,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="animation.mesh_deformer_collection.entries.apply",
@@ -5556,7 +5232,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="animation.sequence.pose.sample",
-            binding_hash="sha256:a04ee02ef762cb7abb25748ae7ad1e82ccc28c237a304bf04e2a290cc6b0c574",
+            binding_hash="sha256:689d80a71776a605c81240e5e38126fc4ee2fd95c51fdbd6f63a87b6c91ee83e",
             namespace="animation",
             method="sequence_pose_sample",
             parameters=(
@@ -5572,7 +5248,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="object",
                     required=True,
                     nullable=False,
-                    schema_json='{"additionalProperties":false,"properties":{"bone_refs":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"output_frame":{"additionalProperties":false,"properties":{"basis_evidence_id":{"minLength":1,"type":"string"},"basis_frame_id":{"minLength":1,"type":"string"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"unit":{"minLength":1,"type":"string"}},"required":["frame_id","basis_frame_id","dimension","unit","basis_evidence_id"],"type":"object"},"time_point":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate":{"additionalProperties":false,"properties":{"denominator":{"minLength":1,"type":"string"},"numerator":{"minLength":1,"type":"string"}},"required":["numerator","denominator"],"type":"object"},"state":{"const":"authored","type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate","state"],"type":"object"}},"required":["time_point"],"type":"object"}',
+                    schema_json='{"additionalProperties":false,"properties":{"bone_refs":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"output_frame":{"additionalProperties":false,"properties":{"basis_evidence_id":{"minLength":1,"type":"string"},"basis_frame_id":{"minLength":1,"type":"string"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"unit":{"minLength":1,"type":"string"}},"required":["frame_id","basis_frame_id","dimension","unit","basis_evidence_id"],"type":"object"},"skeletal_mesh":{"minLength":1,"type":"string"},"time_point":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate":{"additionalProperties":false,"properties":{"denominator":{"minLength":1,"type":"string"},"numerator":{"minLength":1,"type":"string"}},"required":["numerator","denominator"],"type":"object"},"state":{"const":"authored","type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate","state"],"type":"object"}},"required":["time_point"],"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="context",
@@ -5665,6 +5341,77 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     required=False,
                     nullable=False,
                     schema_json='{"additionalProperties":false,"properties":{"include_defaults":{"type":"boolean"},"include_details":{"type":"boolean"},"include_provenance":{"type":"boolean"},"profile_id":{"minLength":1,"type":"string"}},"type":"object"}',
+                ),
+            ),
+            min_wire_version=1,
+            max_wire_version=1,
+            status="active",
+        ),
+        CommandBinding(
+            command_id="animation.sequence.surface_intersections",
+            binding_hash="sha256:7bfd367d2ccf3b73b31a4e392bc3e453faf2be78595094ffbb9dd359ae87c012",
+            namespace="animation",
+            method="sequence_surface_intersections",
+            parameters=(
+                CommandParameterBinding(
+                    name="sequence",
+                    wire_type="string",
+                    required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="skeletal_mesh",
+                    wire_type="string",
+                    required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="lod",
+                    wire_type="integer",
+                    required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="start_frame",
+                    wire_type="number",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="end_frame",
+                    wire_type="number",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="step_frames",
+                    wire_type="number",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="event_limit",
+                    wire_type="integer",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="tolerance_cm",
+                    wire_type="number",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="volume_error_cm3",
+                    wire_type="number",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="volume_max_refinements",
+                    wire_type="integer",
+                    required=False,
+                    nullable=False,
                 ),
             ),
             min_wire_version=1,
@@ -5859,6 +5606,41 @@ _BINDING_CATALOG = CommandBindingCatalog(
             status="active",
         ),
         CommandBinding(
+            command_id="asset.apply",
+            binding_hash="sha256:9446a40e9d679878ec0d165a236835f311e758590af5560ab7ca8b284d1ffdde",
+            namespace="asset",
+            method="apply",
+            parameters=(
+                CommandParameterBinding(
+                    name="drafts",
+                    wire_type="array",
+                    required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="mode",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="scope",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="resolve",
+                    wire_type="array",
+                    required=False,
+                    nullable=False,
+                ),
+            ),
+            min_wire_version=1,
+            max_wire_version=1,
+            status="active",
+        ),
+        CommandBinding(
             command_id="asset.audio_effect_preset.update",
             binding_hash="sha256:4b3016b76afb6dfe487f442a0e0d594ab81d4ffd7f892e8fd995f042af3ccbf9",
             namespace="asset",
@@ -6038,6 +5820,65 @@ _BINDING_CATALOG = CommandBindingCatalog(
                 CommandParameterBinding(
                     name="query",
                     wire_type="string",
+                    required=False,
+                    nullable=False,
+                ),
+            ),
+            min_wire_version=1,
+            max_wire_version=1,
+            status="active",
+        ),
+        CommandBinding(
+            command_id="asset.find",
+            binding_hash="sha256:110c4f7ff9aa051bcd09f5f87d80901cd23253806eb805f0cfa8946e984316f5",
+            namespace="asset",
+            method="find",
+            parameters=(
+                CommandParameterBinding(
+                    name="at",
+                    wire_type="any",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="want",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="text",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="where",
+                    wire_type="object",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="source",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="template",
+                    wire_type="boolean",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="select",
+                    wire_type="object",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="page",
+                    wire_type="integer",
                     required=False,
                     nullable=False,
                 ),
@@ -6308,6 +6149,35 @@ _BINDING_CATALOG = CommandBindingCatalog(
                 ModelResultFieldBinding(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
+                ),
+            ),
+            min_wire_version=1,
+            max_wire_version=1,
+            status="active",
+        ),
+        CommandBinding(
+            command_id="asset.open",
+            binding_hash="sha256:2fe840bc7ee8e2db0013510f20d32c09380603bedfe23974d7466823dc31463b",
+            namespace="asset",
+            method="open",
+            parameters=(
+                CommandParameterBinding(
+                    name="at",
+                    wire_type="any",
+                    required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="create",
+                    wire_type="object",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="profile_id",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
                 ),
             ),
             min_wire_version=1,
@@ -7301,7 +7171,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="audio_media.asset.create",
-            binding_hash="sha256:ffcba644c2ca9ad6a496da96a0eea8d0c9bccde029a05f2fc15172437c9d25ea",
+            binding_hash="sha256:5e9c17e307e51693b692a9cdcbc9886e2accbe55ee5981fc977f2069a1bea7b0",
             namespace="audio_media",
             method="asset_create",
             parameters=(
@@ -7335,11 +7205,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="blueprint.asset.create",
-            binding_hash="sha256:c972c032f1360cde3866611e87a338a4ab9ebbe0791560c2c6301e8b09703666",
+            binding_hash="sha256:2fd10118abd4e7ce9aac9cba3da3e81bd810d2a63a917ad57d76b17c09f01445",
             namespace="blueprint",
             method="asset_create",
             parameters=(
@@ -7373,11 +7243,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="blueprint.component.candidates",
-            binding_hash="sha256:51eb276c0641cc4c729ab52be34f826a86eebdd7441b42494185fa821225e00b",
+            binding_hash="sha256:58d8ad3e1f637e50e42c48bf01bff5b09ff4d14aa56f494252715d05cb9ebdc0",
             namespace="blueprint",
             method="component_candidates",
             parameters=(
@@ -7402,7 +7272,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="blueprint.component.events.discover",
@@ -7459,7 +7329,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="blueprint.node.candidates",
-            binding_hash="sha256:32daa7accc4e0d9847b0fa2edc434ce2f5c8b51853d998da46f76fa369883310",
+            binding_hash="sha256:26e11ba270c2dddb5071ac757ac4c61e368011f6c0c561affa4b48376f82842f",
             namespace="blueprint",
             method="node_candidates",
             parameters=(
@@ -7508,11 +7378,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="capture.image.execute",
-            binding_hash="sha256:9f7b6fd582d79ee9d6d8f770dc395d99251ba41f5a6347fa9abb7d89601029b8",
+            binding_hash="sha256:506de5fab6385d21b6bd5b17b782472acaaa4c00813b912455dada65a0671416",
             namespace="capture",
             method="image_execute",
             parameters=(
@@ -7587,7 +7457,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                 ),
                 CommandVariantBinding(
                     variant_id='policy:image-capture:level-sequence/v1',
-                    request_schema_json='{"additionalProperties":false,"properties":{"parameters":{"additionalProperties":false,"properties":{"asset_path":{"description":"Optional asset path; normally derived from subject_ref.","type":"string"},"count":{"default":1,"minimum":1,"type":"integer"},"create_frame_sheet":{"description":"Defaults true for multiple frames. At least sheet or individual output must remain enabled.","type":"boolean"},"display_frame":{"minimum":0,"type":"number"},"fallback_to_viewport_camera":{"default":true,"type":"boolean"},"first_frame_index":{"minimum":0,"type":"number"},"first_time_seconds":{"minimum":0,"type":"number"},"format":{"default":"png","enum":["png","jpg","jpeg"],"type":"string"},"frame":{"minimum":0,"type":"number"},"frame_count":{"minimum":1,"type":"integer"},"frame_index":{"minimum":0,"type":"number"},"frame_interval":{"default":1,"type":"number"},"frame_sheet":{"type":"boolean"},"frame_stride":{"type":"number"},"frames":{"description":"Explicit display-frame numbers or time/frame objects; overrides count/start/interval. Time uses the sequence display rate.","items":{"anyOf":[{"minimum":0,"type":"number"},{"anyOf":[{"required":["time_seconds"]},{"required":["seconds"]},{"required":["frame_index"]},{"required":["frame"]},{"required":["display_frame"]}],"properties":{"display_frame":{"minimum":0,"type":"number"},"frame":{"minimum":0,"type":"number"},"frame_index":{"minimum":0,"type":"number"},"seconds":{"minimum":0,"type":"number"},"time_seconds":{"minimum":0,"type":"number"}},"type":"object"}]},"minItems":1,"type":"array"},"height":{"minimum":1,"type":"integer"},"interval_seconds":{"type":"number"},"keep_individual_frames":{"type":"boolean"},"max_size":{"minimum":1,"type":"integer"},"output_file":{"type":"string"},"output_individual_frames":{"type":"boolean"},"quality":{"default":95,"maximum":100,"minimum":1,"type":"integer"},"sample_count":{"minimum":1,"type":"integer"},"sequence_frame_image":{"type":"boolean"},"start_frame_index":{"minimum":0,"type":"number"},"start_time_seconds":{"minimum":0,"type":"number"},"target":{"default":"viewport","enum":["viewport","camera","sequence_camera"],"type":"string"},"time_interval_seconds":{"type":"number"},"time_seconds":{"minimum":0,"type":"number"},"width":{"minimum":1,"type":"integer"},"write_individual_frames":{"description":"Defaults true for one frame.","type":"boolean"}},"type":"object"},"policy_id":{"const":"policy:image-capture:level-sequence/v1","type":"string"},"subject_ref":{"pattern":"^capture-subject:asset:.+","type":"string"}},"required":["subject_ref","policy_id","parameters"],"type":"object"}',
+                    request_schema_json='{"additionalProperties":false,"properties":{"parameters":{"additionalProperties":false,"properties":{"asset_path":{"description":"Optional asset path; normally derived from subject_ref.","type":"string"},"count":{"default":1,"minimum":1,"type":"integer"},"create_frame_sheet":{"description":"Defaults true for multiple frames. At least sheet or individual output must remain enabled.","type":"boolean"},"debug_active_controls":{"anyOf":[{"type":"boolean"},{"items":{"minLength":1,"type":"string"},"minItems":1,"type":"array"}],"description":"Mark the playing bone_animation anchors. True for all or a list of bone names. Yellow for component/world, blue for relative controls. Off by default."},"display_frame":{"minimum":0,"type":"number"},"draft":{"description":"Sequence asset workspace returned by asset.open. Evaluate uncommitted animation in a transient sequence.","type":"string"},"fallback_to_viewport_camera":{"default":true,"type":"boolean"},"first_frame_index":{"minimum":0,"type":"number"},"first_time_seconds":{"minimum":0,"type":"number"},"format":{"default":"png","enum":["png","jpg","jpeg"],"type":"string"},"frame":{"minimum":0,"type":"number"},"frame_count":{"minimum":1,"type":"integer"},"frame_index":{"minimum":0,"type":"number"},"frame_interval":{"default":1,"type":"number"},"frame_sheet":{"type":"boolean"},"frame_stride":{"type":"number"},"frames":{"description":"Explicit display-frame numbers or time/frame objects; overrides count/start/interval. Time uses the sequence display rate.","items":{"anyOf":[{"minimum":0,"type":"number"},{"anyOf":[{"required":["time_seconds"]},{"required":["seconds"]},{"required":["frame_index"]},{"required":["frame"]},{"required":["display_frame"]}],"properties":{"display_frame":{"minimum":0,"type":"number"},"frame":{"minimum":0,"type":"number"},"frame_index":{"minimum":0,"type":"number"},"seconds":{"minimum":0,"type":"number"},"time_seconds":{"minimum":0,"type":"number"}},"type":"object"}]},"minItems":1,"type":"array"},"height":{"minimum":1,"type":"integer"},"interval_seconds":{"type":"number"},"keep_individual_frames":{"type":"boolean"},"max_size":{"minimum":1,"type":"integer"},"output_file":{"type":"string"},"output_individual_frames":{"type":"boolean"},"quality":{"default":95,"maximum":100,"minimum":1,"type":"integer"},"sample_count":{"minimum":1,"type":"integer"},"saved_animation":{"description":"Play a saved AnimSequence from the start of the sequence playback range on a temporary binding. Exclusive with draft.","properties":{"asset_path":{"type":"string"},"attachments":{"description":"Preview-only static meshes in bone or socket local space. Defaults to identity. Does not write tracks or affect the solve.","items":{"properties":{"bone":{"type":"string"},"mesh":{"type":"string"},"rotation_xyzw":{"items":{"type":"number"},"maxItems":4,"minItems":4,"type":"array"},"scale":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"translation_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"}},"required":["bone","mesh"],"type":"object"},"type":"array"},"binding":{"type":"string"}},"required":["binding","asset_path"],"type":"object"},"sequence_frame_image":{"type":"boolean"},"start_frame_index":{"minimum":0,"type":"number"},"start_time_seconds":{"minimum":0,"type":"number"},"target":{"default":"viewport","enum":["viewport","camera","sequence_camera"],"type":"string"},"time_interval_seconds":{"type":"number"},"time_seconds":{"minimum":0,"type":"number"},"view":{"description":"Temporary world camera. The eye and target travel together from time zero. Does not edit the viewport.","properties":{"eye_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"fov_degrees":{"maximum":170,"minimum":5,"type":"number"},"sequence_post_process":{"default":false,"description":"Use post-processing from the active sequence camera when available, preserving this view\'s framing.","type":"boolean"},"target_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"velocity_cm_s":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"}},"required":["eye_cm","target_cm","fov_degrees"],"type":"object"},"width":{"minimum":1,"type":"integer"},"write_individual_frames":{"description":"Defaults true for one frame.","type":"boolean"}},"type":"object"},"policy_id":{"const":"policy:image-capture:level-sequence/v1","type":"string"},"subject_ref":{"pattern":"^capture-subject:asset:.+","type":"string"}},"required":["subject_ref","policy_id","parameters"],"type":"object"}',
                     summary='Evaluate a Level Sequence at explicit frames/time objects or count/start/interval samples; default is display frame zero. This is an independent final-color scene render with camera post-processing, not a viewport backbuffer screenshot. Viewport fallback borrows camera geometry, not editor rendering state or exposure history. Multiple frames require sheet or individual output.',
                     parameter_guidance='Evaluate a Level Sequence at explicit frames/time objects or count/start/interval samples; default is display frame zero. This is an independent final-color scene render with camera post-processing, not a viewport backbuffer screenshot. Viewport fallback borrows camera geometry, not editor rendering state or exposure history. Multiple frames require sheet or individual output.',
                     result_guidance='Finish the returned operation, inspect its native result and materialize the image artifacts, then release. Read reported capture scope and any native editor changes.',
@@ -7667,7 +7537,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                 ),
                 CommandVariantBinding(
                     variant_id='policy:image-capture:viewport/v1',
-                    request_schema_json='{"additionalProperties":false,"properties":{"parameters":{"additionalProperties":false,"properties":{"cold_start_render_size":{"additionalProperties":false,"description":"Optional explicit extent for a zero-sized Editor viewport. Omission adapts to its window\'s single-monitor work area, bounded to 4096 per edge; display lookup failure uses primary monitor then 1280x720. Existing positive viewport extents take precedence. No native window geometry changes; max_size remains output downscaling.","properties":{"height":{"maximum":4096,"minimum":1,"type":"integer"},"width":{"maximum":4096,"minimum":1,"type":"integer"}},"required":["width","height"],"type":"object"},"debug_mode":{"type":"string"},"debug_view_mode":{"type":"string"},"editor_view_mode":{"type":"string"},"format":{"default":"png","enum":["png","jpg","jpeg"],"type":"string"},"max_size":{"minimum":1,"type":"integer"},"mode":{"type":"string"},"mode_key":{"type":"string"},"output_file":{"type":"string"},"quality":{"default":85,"maximum":100,"minimum":1,"type":"integer"},"render_warmup_frames":{"maximum":2147483647,"minimum":0,"type":"integer"},"restore_view_mode":{"type":"boolean"},"restore_view_mode_after_capture":{"default":true,"type":"boolean"},"view_mode":{"type":"string"},"view_mode_family":{"type":"string"},"visualization_family":{"type":"string"},"visualization_mode":{"type":"string"},"visualizer":{"type":"string"},"visualizer_mode":{"type":"string"},"warmup_frames":{"default":2,"maximum":2147483647,"minimum":0,"type":"integer"}},"type":"object"},"policy_id":{"const":"policy:image-capture:viewport/v1","type":"string"},"subject_ref":{"const":"capture-subject:viewport:active","type":"string"}},"required":["subject_ref","policy_id","parameters"],"type":"object"}',
+                    request_schema_json='{"additionalProperties":false,"properties":{"parameters":{"additionalProperties":false,"properties":{"cold_start_render_size":{"additionalProperties":false,"description":"Optional explicit extent for a zero-sized Editor viewport. Omission adapts to its window\'s single-monitor work area, bounded to 4096 per edge; display lookup failure uses primary monitor then 1280x720. Existing positive viewport extents take precedence. No native window geometry changes; max_size remains output downscaling.","properties":{"height":{"maximum":4096,"minimum":1,"type":"integer"},"width":{"maximum":4096,"minimum":1,"type":"integer"}},"required":["width","height"],"type":"object"},"debug_mode":{"type":"string"},"debug_view_mode":{"type":"string"},"depth_probe":{"default":"off","description":"Explicit fixed-eye one-pixel yaw return probe plus bounded real mesh face overlap evidence. Default off never moves camera. The short result is not a global clean or zfight-cause claim; details remain operation artifacts.","enum":["off","on"],"type":"string"},"editor_view_mode":{"type":"string"},"format":{"default":"png","enum":["png","jpg","jpeg"],"type":"string"},"max_size":{"minimum":1,"type":"integer"},"mode":{"type":"string"},"mode_key":{"type":"string"},"output_file":{"type":"string"},"quality":{"default":85,"maximum":100,"minimum":1,"type":"integer"},"render_height":{"description":"Exact native Level viewport render height paired with render_width. Current camera/FOV and AA/screen-percentage policy remain native; temporal history is warmed, not promised converged.","maximum":4096,"minimum":1,"type":"integer"},"render_warmup_frames":{"maximum":2147483647,"minimum":0,"type":"integer"},"render_width":{"description":"Exact native Level viewport render width; provide render_height too. Changes only temporary RHI extent, not host window geometry or focus. max_size is subsequent output downscaling.","maximum":4096,"minimum":1,"type":"integer"},"restore_view_mode":{"type":"boolean"},"restore_view_mode_after_capture":{"default":true,"type":"boolean"},"shadow_onepass":{"default":"preserve","description":"Explicit temporary VSM OnePass-off diagnostic using tagged native Preview history. No arbitrary CVar execution; higher priority nonzero controls are left intact and rejected. Default preserves renderer settings. Bound-frame global RT shadow parameters and cleanup remain machine-only additional evidence, not final per-pixel pass attribution.","enum":["preserve","off"],"type":"string"},"temporal_check":{"default":"auto","description":"Eight real-frame captured-pixel flicker measurement for ordinary native Lit Level images. off retains single-frame capture; incomplete or incomparable windows return a short unmeasured status. Details are additional operation artifacts, never the default model body.","enum":["auto","off","on"],"type":"string"},"view_mode":{"type":"string"},"view_mode_family":{"type":"string"},"visualization_family":{"type":"string"},"visualization_mode":{"type":"string"},"visualizer":{"type":"string"},"visualizer_mode":{"type":"string"},"warmup_frames":{"default":2,"maximum":2147483647,"minimum":0,"type":"integer"}},"type":"object"},"policy_id":{"const":"policy:image-capture:viewport/v1","type":"string"},"subject_ref":{"const":"capture-subject:viewport:active","type":"string"}},"required":["subject_ref","policy_id","parameters"],"type":"object"}',
                     summary='Use exact subject_ref capture-subject:viewport:active. Optional parameters select png/jpg/jpeg output, quality, maximum size, output path, warmup frames and a temporary view mode that is restored after capture.',
                     parameter_guidance='Use exact subject_ref capture-subject:viewport:active. Optional parameters select png/jpg/jpeg output, quality, maximum size, output path, warmup frames and a temporary view mode that is restored after capture.',
                     result_guidance='Poll operation.status until terminal, read latest_signal.payload.artifact_ref, then verify the published image artifact before releasing the operation.',
@@ -7675,6 +7545,41 @@ _BINDING_CATALOG = CommandBindingCatalog(
                 ),
             ),
             supports_operation_recovery=True,
+            min_wire_version=1,
+            max_wire_version=1,
+            status="active",
+        ),
+        CommandBinding(
+            command_id="capture.image.retention",
+            binding_hash="sha256:f266865fda0bf7e95b8ac4af66c19d00b158997c6e22368def8b17e5ee0106ce",
+            namespace="capture",
+            method="image_retention",
+            parameters=(
+                CommandParameterBinding(
+                    name="action",
+                    wire_type="string",
+                    required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="before_utc",
+                    wire_type="string",
+                    required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="expected_images",
+                    wire_type="integer",
+                    required=False,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="expected_image_bytes",
+                    wire_type="integer",
+                    required=False,
+                    nullable=False,
+                ),
+            ),
             min_wire_version=1,
             max_wire_version=1,
             status="active",
@@ -7801,7 +7706,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="content_graph.compound",
-            binding_hash="sha256:8c66ab05b329c0210e70a9c9a07fe4b77da4191aa5bb04b0767b5c428a9e6616",
+            binding_hash="sha256:af396ecea74294b81d40ad65d4af4574f4b987e0e3ea39f36c3c0b61b39b4bf0",
             namespace="content_graph",
             method="compound",
             parameters=(
@@ -7816,7 +7721,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="object",
                     required=False,
                     nullable=False,
-                    schema_json='{"additionalProperties":false,"properties":{"include_closure":{"type":"boolean"},"localization_capability":{"enum":["localization.diff","localization.target.read","localization.culture.read","localization.query_targets","localization.report","localization.validate","string_table.diff","string_table.validate"],"type":"string"},"parameters":{"type":"object"},"roots":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"sections":{"items":{"enum":["summary","structure","items","relations","properties","parameters","diagnostics"],"type":"string"},"type":"array","uniqueItems":true}},"type":"object"}',
+                    schema_json='{"oneOf":[{"additionalProperties":false,"properties":{"include_closure":{"type":"boolean"},"localization_capability":{"enum":["localization.diff","localization.target.read","localization.culture.read","localization.query_targets","localization.report","localization.validate","string_table.diff","string_table.validate"],"type":"string"},"parameters":{"type":"object"},"roots":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"sections":{"items":{"enum":["summary","structure","items","relations","properties","parameters","diagnostics"],"type":"string"},"type":"array","uniqueItems":true}},"type":"object"},{"additionalProperties":false,"properties":{"options":{"additionalProperties":false,"properties":{"include_counts":{"type":"boolean"},"include_revision":{"type":"boolean"}},"type":"object"},"section":{"const":"summary","type":"string"}},"required":["section","options"],"type":"object"},{"additionalProperties":false,"properties":{"options":{"additionalProperties":false,"properties":{"containers":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"include_hierarchy":{"type":"boolean"},"include_order":{"type":"boolean"}},"type":"object"},"section":{"const":"structure","type":"string"}},"required":["section","options"],"type":"object"},{"additionalProperties":false,"properties":{"options":{"additionalProperties":false,"properties":{"containers":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"fields":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"item_kinds":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"items":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true}},"type":"object"},"section":{"const":"items","type":"string"}},"required":["section","options"],"type":"object"},{"additionalProperties":false,"properties":{"options":{"additionalProperties":false,"properties":{"containers":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"endpoints":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"relation_kinds":{"items":{"enum":["connection","parent","membership","order","reference","transition"],"type":"string"},"type":"array","uniqueItems":true}},"type":"object"},"section":{"const":"relations","type":"string"}},"required":["section","options"],"type":"object"},{"additionalProperties":false,"properties":{"options":{"additionalProperties":false,"properties":{"containers":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"fields":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"include_defaults":{"type":"boolean"},"include_presence":{"type":"boolean"},"owners":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true}},"required":["owners"],"type":"object"},"section":{"const":"properties","type":"string"}},"required":["section","options"],"type":"object"}],"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="context",
@@ -7873,7 +7778,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="content_graph.export_workspace",
-            binding_hash="sha256:19c9fcbb3662a358fcb9ca758f096dd1c8015df85536c3c601963af5f591df90",
+            binding_hash="sha256:31cea7ff3fbe0faa05d18cac1f5c5d39ff61df90a24e89ff70aae6d746d9c50e",
             namespace="content_graph",
             method="export_workspace",
             parameters=(
@@ -7907,7 +7812,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="string",
                     required=False,
                     nullable=False,
-                    schema_json='{"enum":["v2","v3","v4"]}',
+                    schema_json='{"enum":["v2","v3","v4","v5","v6"]}',
                 ),
                 CommandParameterBinding(
                     name="source",
@@ -7919,11 +7824,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="content_graph.import_workspace",
-            binding_hash="sha256:d531aa6a51fe2838e4d238dc80c222b52bbe5d0bfbe13b55b315d91b36a64916",
+            binding_hash="sha256:11ec2c9f2940fd48ae9768e3e41cb6fafc32eb9625083aeb4c292d1dc8dbb81e",
             namespace="content_graph",
             method="import_workspace",
             parameters=(
@@ -7950,11 +7855,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             supports_operation_recovery=True,
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="content_graph.items",
-            binding_hash="sha256:89c8b79f580e7d8f3c798f1f58aadb666a3f15ac75600e53860fee1b47d7e503",
+            binding_hash="sha256:fd2fa44f4dd0711c068f820fb267b18ca655ca7bc9f7c8fd48b7d3d8743362ea",
             namespace="content_graph",
             method="items",
             parameters=(
@@ -7986,11 +7891,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="content_graph.properties",
-            binding_hash="sha256:0d76fae074b1fa49c8304bfbd32db396991b91a4364f9e301bee4ba6958f8367",
+            binding_hash="sha256:72857cdb594ee3ec541c1480df457816faf68c8d1eb274796363f13d3114d08f",
             namespace="content_graph",
             method="properties",
             parameters=(
@@ -8022,11 +7927,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="content_graph.relations",
-            binding_hash="sha256:7647ebf85faad578b5f9dcc5b880c143a6982e7b500618c5583f858a488e6c64",
+            binding_hash="sha256:9d40c1790744f68659bee594d41109f32ccda7aebe44421c2421aea507846438",
             namespace="content_graph",
             method="relations",
             parameters=(
@@ -8058,11 +7963,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="content_graph.structure",
-            binding_hash="sha256:2f148ae3c79ac504984564f5916ca378ad21f82a0df8e0824fa3b23e741671e8",
+            binding_hash="sha256:ef9132d309a083caaae86cbd2a1d7c3e935431eeea232f0ca02cbc6cebfe2159",
             namespace="content_graph",
             method="structure",
             parameters=(
@@ -8094,11 +7999,11 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="content_graph.summary",
-            binding_hash="sha256:037c72aca910778784d9aca66e87d8b84aa24f5d52c4f17b1120b72278e713ca",
+            binding_hash="sha256:c1deeac92320231f45a8f573147fff1ccca39abccc75ae2395a375dd4e4baa31",
             namespace="content_graph",
             method="summary",
             parameters=(
@@ -8130,7 +8035,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="deformer.evaluation.sample",
@@ -9563,7 +9468,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="material_instance.asset.create",
-            binding_hash="sha256:9de257410d698156c927c315a125d9fa3a12a92a07d22e2fa588b8a376518d21",
+            binding_hash="sha256:c3fe9bb4c659aca4ff7146826ed7c15174a541eae02b38a5f140049ad1377197",
             namespace="material_instance",
             method="asset_create",
             parameters=(
@@ -9597,7 +9502,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="mesh.attribute.material_slot.add",
@@ -10137,6 +10042,76 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     required=True,
                     nullable=False,
                     schema_json='{"maximum":512,"minimum":3,"type":"integer"}',
+                ),
+                CommandParameterBinding(
+                    name="radius_cm",
+                    wire_type="number",
+                    required=True,
+                    nullable=False,
+                    schema_json='{"exclusiveMinimum":0,"type":"number"}',
+                ),
+                CommandParameterBinding(
+                    name="target_ref",
+                    wire_type="string",
+                    required=True,
+                    nullable=False,
+                    schema_json='{"minLength":1,"type":"string"}',
+                ),
+            ),
+            model_result_fields=(
+                ModelResultFieldBinding(
+                    name="status",
+                    source_path=('projection', 'payload', 'status'),
+                ),
+                ModelResultFieldBinding(
+                    name="effect_outcome",
+                    source_path=('projection', 'payload', 'effect_outcome'),
+                ),
+            ),
+            min_wire_version=1,
+            max_wire_version=1,
+            status="active",
+        ),
+        CommandBinding(
+            command_id="mesh.primitive.hemisphere.create",
+            binding_hash="sha256:579096d3fec15d45a0bb557bd8ca29223ae960419abeeec4bdb2abbb5743d3be",
+            namespace="mesh",
+            method="primitive_hemisphere_create",
+            parameters=(
+                CommandParameterBinding(
+                    name="color",
+                    wire_type="array",
+                    required=False,
+                    nullable=False,
+                    schema_json='{"items":{"maximum":1,"minimum":0,"type":"number"},"maxItems":3,"minItems":3,"type":"array"}',
+                ),
+                CommandParameterBinding(
+                    name="latitude_segments",
+                    wire_type="integer",
+                    required=True,
+                    nullable=False,
+                    schema_json='{"minimum":1,"type":"integer"}',
+                ),
+                CommandParameterBinding(
+                    name="longitude_segments",
+                    wire_type="integer",
+                    required=True,
+                    nullable=False,
+                    schema_json='{"minimum":3,"type":"integer"}',
+                ),
+                CommandParameterBinding(
+                    name="material_ref",
+                    wire_type="string",
+                    required=False,
+                    nullable=False,
+                    schema_json='{"minLength":1,"type":"string"}',
+                ),
+                CommandParameterBinding(
+                    name="placement",
+                    wire_type="object",
+                    required=True,
+                    nullable=False,
+                    schema_json='{"additionalProperties":false,"properties":{"basis_evidence":{"minLength":1,"type":"string"},"conversion_chain":{"minLength":1,"type":"string"},"read_frame_id":{"const":"ue.world"},"rotation_quaternion_xyzw":{"items":{"type":"number"},"maxItems":4,"minItems":4,"type":"array"},"scale":{"items":{"exclusiveMinimum":0,"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"semantic_frame_id":{"minLength":1,"type":"string"},"translation":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"unit":{"enum":["centimeter","meter"],"type":"string"},"verify_frame_id":{"minLength":1,"type":"string"},"write_frame_id":{"const":"ue.world"}},"required":["semantic_frame_id","write_frame_id","read_frame_id","verify_frame_id","unit","translation","rotation_quaternion_xyzw","scale","basis_evidence","conversion_chain"],"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="radius_cm",
@@ -11894,7 +11869,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="niagara.emitter.asset.create",
-            binding_hash="sha256:d88dbd742981b402643d88c98ade706f4deb83e74aa88ad3194ca725bf713d3a",
+            binding_hash="sha256:e7df0f67a06c80a30e2106826665fbfa396b8944bd9187d15a3df7a294f13e56",
             namespace="niagara",
             method="emitter_asset_create",
             parameters=(
@@ -11928,7 +11903,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="niagara.module.candidates",
@@ -12018,7 +11993,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="niagara.system.asset.create",
-            binding_hash="sha256:201352d726b0ffb02fa6c5db9a366996159890d17f54d485b9df46e7c0f74ceb",
+            binding_hash="sha256:507f7d30cf24779f8a813b91560f2294f9f517e30132542481d7e3fbc9b96196",
             namespace="niagara",
             method="system_asset_create",
             parameters=(
@@ -12052,7 +12027,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="operation.cancel",
@@ -12182,7 +12157,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="operation.release",
-            binding_hash="sha256:76d767d9cc74e2d46616baf630720e083864e4990c5e62885845cf24fc9ae2ab",
+            binding_hash="sha256:dd6915857140d797860bc3f9e9718a6aa6e39b488888581195436263a914ef63",
             namespace="operation",
             method="release",
             parameters=(
@@ -12192,6 +12167,12 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     required=True,
                     nullable=False,
                 ),
+                CommandParameterBinding(
+                    name="omit_terminal_result",
+                    wire_type="boolean",
+                    required=False,
+                    nullable=False,
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -12199,7 +12180,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="operation.resume",
-            binding_hash="sha256:392e4a1c979c754f65392f371d4d94a438fb9eab997b0eb0f7c7c638242cea48",
+            binding_hash="sha256:d4a3d9f2239d3ccdfd5ec515c2518122c441a9d0d4d314032eb5888942f58b0b",
             namespace="operation",
             method="resume",
             parameters=(
@@ -12213,6 +12194,12 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="expected_generation",
                     wire_type="integer",
                     required=True,
+                    nullable=False,
+                ),
+                CommandParameterBinding(
+                    name="omit_terminal_result",
+                    wire_type="boolean",
+                    required=False,
                     nullable=False,
                 ),
             ),
@@ -12440,7 +12427,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="pcg.graph.asset.create",
-            binding_hash="sha256:77621aca5aa09a3a6729039f73324cbdac674caa3da7375631705d50ecd0a8a7",
+            binding_hash="sha256:96bdfac386cce11d107830b1e107f7c675cca9b9378ffbe85e88f067a5552f0b",
             namespace="pcg",
             method="graph_asset_create",
             parameters=(
@@ -12467,7 +12454,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="pcg.graph_instance.apply",
@@ -13637,7 +13624,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="timeline.sequence.create",
-            binding_hash="sha256:b83ea34c36c7dfe8a7e0bd98789a4ca7968e80b8b245169f1b721677960b183d",
+            binding_hash="sha256:f2b4f863219e506b9e29609293f392f8639cd24b4098554f1c5367ab5d954d1e",
             namespace="timeline",
             method="sequence_create",
             parameters=(
@@ -13671,7 +13658,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="timeline.sequence.read",
@@ -13839,7 +13826,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="umg.asset.create",
-            binding_hash="sha256:ff82dee226f2d6c516d7e7ee566ac4395c94d72a50bbebc9cc5ccafe1b40bf7a",
+            binding_hash="sha256:a80691ba43d871e358111f611dcd4590a9e42a4ddc7f0b65ac4eadf7e67010fa",
             namespace="umg",
             method="asset_create",
             parameters=(
@@ -13866,7 +13853,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             ),
             min_wire_version=1,
             max_wire_version=1,
-            status="active",
+            status="dormant",
         ),
         CommandBinding(
             command_id="umg.widget.candidates",
@@ -14229,7 +14216,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="viewport.state.restore",
-            binding_hash="sha256:0d5ef9fd27b370c338875ab8471ff26fdb0806491c816456b44f2a5832249d31",
+            binding_hash="sha256:fa66299e535ef2881e2f2f64d6b4e03271fb3a4d1f42d4dc1f85b9b1a8f93a5b",
             namespace="viewport",
             method="state_restore",
             parameters=(
@@ -14245,7 +14232,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="object",
                     required=True,
                     nullable=False,
-                    schema_json='{"additionalProperties":false,"properties":{"snapshot":{"additionalProperties":false,"properties":{"camera":{"additionalProperties":false,"properties":{"camera_transform":{"anyOf":[{"additionalProperties":false,"properties":{"components":{"items":{"minLength":1,"type":"string"},"maxItems":10,"minItems":10,"type":"array"},"conversion_evidence_ids":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"frame":{"additionalProperties":false,"properties":{"basis_evidence_id":{"minLength":1,"type":"string"},"basis_frame_id":{"minLength":1,"type":"string"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"observed_at":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate_denominator":{"minLength":1,"type":"string"},"rate_numerator":{"minLength":1,"type":"string"},"state":{"enum":["captured","frozen"],"type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate_numerator","rate_denominator","state"],"type":"object"},"unit":{"minLength":1,"type":"string"}},"required":["frame_id","dimension","unit"],"type":"object"},"quantity":{"const":"transform","type":"string"},"subject":{"minLength":1,"type":"string"}},"required":["subject","quantity","frame","components","conversion_evidence_ids"],"type":"object"},{"additionalProperties":false,"properties":{"components":{"items":{"anyOf":[{"type":"number"},{"minLength":1,"type":"string"}]},"maxItems":10,"minItems":10,"type":"array"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"quantity":{"const":"transform","type":"string"},"unit":{"minLength":1,"type":"string"}},"required":["quantity","frame_id","dimension","unit","components"],"type":"object"}]},"fov_degrees":{"exclusiveMinimum":0,"maximum":179,"type":"number"},"observed_at":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate_denominator":{"minLength":1,"type":"string"},"rate_numerator":{"minLength":1,"type":"string"},"state":{"enum":["captured","frozen"],"type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate_numerator","rate_denominator","state"],"type":"object"},"view_mode":{"minLength":1,"type":"string"}},"required":["camera_transform","fov_degrees","view_mode"],"type":"object"},"game_view":{"type":"boolean"},"interaction":{"additionalProperties":false,"properties":{"editor_primitives":{"type":"boolean"},"game_primitives":{"type":"boolean"},"mode_widgets":{"type":"boolean"},"pivot":{"type":"boolean"},"selection":{"type":"boolean"},"widget_mode":{"minLength":1,"type":"string"}},"required":["mode_widgets","selection","pivot","editor_primitives","game_primitives","widget_mode"],"type":"object"},"realtime":{"type":"boolean"},"realtime_configured":{"type":"boolean"},"realtime_override_reason":{"type":"string"},"show_flags":{"items":{"enum":["Lighting","StaticMeshes"],"type":"string"},"type":"array","uniqueItems":true},"viewport_ref":{"minLength":1,"type":"string"}},"required":["viewport_ref","camera","realtime","game_view","show_flags","interaction"],"type":"object"}},"required":["snapshot"],"type":"object"}',
+                    schema_json='{"additionalProperties":false,"properties":{"snapshot":{"additionalProperties":false,"properties":{"camera":{"additionalProperties":false,"properties":{"camera_transform":{"anyOf":[{"additionalProperties":false,"properties":{"components":{"items":{"minLength":1,"type":"string"},"maxItems":10,"minItems":10,"type":"array"},"conversion_evidence_ids":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"frame":{"additionalProperties":false,"properties":{"basis_evidence_id":{"minLength":1,"type":"string"},"basis_frame_id":{"minLength":1,"type":"string"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"observed_at":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate_denominator":{"minLength":1,"type":"string"},"rate_numerator":{"minLength":1,"type":"string"},"state":{"enum":["captured","frozen"],"type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate_numerator","rate_denominator","state"],"type":"object"},"unit":{"minLength":1,"type":"string"}},"required":["frame_id","dimension","unit"],"type":"object"},"quantity":{"const":"transform","type":"string"},"subject":{"minLength":1,"type":"string"}},"required":["subject","quantity","frame","components","conversion_evidence_ids"],"type":"object"},{"additionalProperties":false,"properties":{"components":{"items":{"anyOf":[{"type":"number"},{"minLength":1,"type":"string"}]},"maxItems":10,"minItems":10,"type":"array"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"quantity":{"const":"transform","type":"string"},"unit":{"minLength":1,"type":"string"}},"required":["quantity","frame_id","dimension","unit","components"],"type":"object"}]},"fov_degrees":{"exclusiveMinimum":0,"maximum":179,"type":"number"},"observed_at":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate_denominator":{"minLength":1,"type":"string"},"rate_numerator":{"minLength":1,"type":"string"},"state":{"enum":["captured","frozen"],"type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate_numerator","rate_denominator","state"],"type":"object"},"view_mode":{"minLength":1,"type":"string"}},"required":["camera_transform","fov_degrees","view_mode"],"type":"object"},"game_view":{"type":"boolean"},"interaction":{"additionalProperties":false,"properties":{"editor_primitives":{"type":"boolean"},"game_primitives":{"type":"boolean"},"mode_widgets":{"type":"boolean"},"pivot":{"type":"boolean"},"selection":{"type":"boolean"},"selection_outline":{"type":"boolean"},"show_widget":{"type":"boolean"},"widget_mode":{"minLength":1,"type":"string"}},"required":["mode_widgets","selection","pivot","editor_primitives","game_primitives","widget_mode"],"type":"object"},"realtime":{"type":"boolean"},"realtime_configured":{"type":"boolean"},"realtime_override_reason":{"type":"string"},"show_flags":{"items":{"enum":["Lighting","StaticMeshes"],"type":"string"},"type":"array","uniqueItems":true},"viewport_ref":{"minLength":1,"type":"string"}},"required":["viewport_ref","camera","realtime","game_view","show_flags","interaction"],"type":"object"}},"required":["snapshot"],"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="context",
@@ -14268,7 +14255,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="viewport.state.update",
-            binding_hash="sha256:61d9c90bb5a839e9b295204b2d8c878e117d0ef6e6546fae328a3d850436a226",
+            binding_hash="sha256:db5645556d0609bbbb9a1dded546d87c2d5af288a02a2d075627f5e6d784bc51",
             namespace="viewport",
             method="state_update",
             parameters=(
@@ -14284,7 +14271,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="object",
                     required=True,
                     nullable=False,
-                    schema_json='{"additionalProperties":false,"properties":{"state_patch":{"additionalProperties":false,"properties":{"camera_transform":{"anyOf":[{"additionalProperties":false,"properties":{"components":{"items":{"minLength":1,"type":"string"},"maxItems":10,"minItems":10,"type":"array"},"conversion_evidence_ids":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"frame":{"additionalProperties":false,"properties":{"basis_evidence_id":{"minLength":1,"type":"string"},"basis_frame_id":{"minLength":1,"type":"string"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"observed_at":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate_denominator":{"minLength":1,"type":"string"},"rate_numerator":{"minLength":1,"type":"string"},"state":{"enum":["captured","frozen"],"type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate_numerator","rate_denominator","state"],"type":"object"},"unit":{"minLength":1,"type":"string"}},"required":["frame_id","dimension","unit"],"type":"object"},"quantity":{"const":"transform","type":"string"},"subject":{"minLength":1,"type":"string"}},"required":["subject","quantity","frame","components","conversion_evidence_ids"],"type":"object"},{"additionalProperties":false,"properties":{"components":{"items":{"anyOf":[{"type":"number"},{"minLength":1,"type":"string"}]},"maxItems":10,"minItems":10,"type":"array"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"quantity":{"const":"transform","type":"string"},"unit":{"minLength":1,"type":"string"}},"required":["quantity","frame_id","dimension","unit","components"],"type":"object"}]},"camera_transform_mode":{"enum":["absolute","delta"],"type":"string"},"fov_degrees":{"exclusiveMinimum":0,"maximum":179,"type":"number"},"game_view":{"type":"boolean"},"interaction":{"additionalProperties":false,"properties":{"editor_primitives":{"type":"boolean"},"game_primitives":{"type":"boolean"},"mode_widgets":{"type":"boolean"},"pivot":{"type":"boolean"},"selection":{"type":"boolean"},"widget_mode":{"minLength":1,"type":"string"}},"required":["mode_widgets","selection","pivot","editor_primitives","game_primitives","widget_mode"],"type":"object"},"realtime":{"type":"boolean"},"show_flags":{"items":{"enum":["Lighting","StaticMeshes"],"type":"string"},"type":"array","uniqueItems":true},"view_mode":{"minLength":1,"type":"string"}},"type":"object"}},"required":["state_patch"],"type":"object"}',
+                    schema_json='{"additionalProperties":false,"properties":{"state_patch":{"additionalProperties":false,"properties":{"camera_transform":{"anyOf":[{"additionalProperties":false,"properties":{"components":{"items":{"minLength":1,"type":"string"},"maxItems":10,"minItems":10,"type":"array"},"conversion_evidence_ids":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"frame":{"additionalProperties":false,"properties":{"basis_evidence_id":{"minLength":1,"type":"string"},"basis_frame_id":{"minLength":1,"type":"string"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"observed_at":{"additionalProperties":false,"properties":{"clock_id":{"minLength":1,"type":"string"},"rate_denominator":{"minLength":1,"type":"string"},"rate_numerator":{"minLength":1,"type":"string"},"state":{"enum":["captured","frozen"],"type":"string"},"tick":{"minLength":1,"type":"string"}},"required":["clock_id","tick","rate_numerator","rate_denominator","state"],"type":"object"},"unit":{"minLength":1,"type":"string"}},"required":["frame_id","dimension","unit"],"type":"object"},"quantity":{"const":"transform","type":"string"},"subject":{"minLength":1,"type":"string"}},"required":["subject","quantity","frame","components","conversion_evidence_ids"],"type":"object"},{"additionalProperties":false,"properties":{"components":{"items":{"anyOf":[{"type":"number"},{"minLength":1,"type":"string"}]},"maxItems":10,"minItems":10,"type":"array"},"dimension":{"const":3,"type":"integer"},"frame_id":{"minLength":1,"type":"string"},"quantity":{"const":"transform","type":"string"},"unit":{"minLength":1,"type":"string"}},"required":["quantity","frame_id","dimension","unit","components"],"type":"object"}]},"camera_transform_mode":{"enum":["absolute","delta"],"type":"string"},"fov_degrees":{"exclusiveMinimum":0,"maximum":179,"type":"number"},"game_view":{"type":"boolean"},"interaction":{"additionalProperties":false,"properties":{"editor_primitives":{"type":"boolean"},"game_primitives":{"type":"boolean"},"mode_widgets":{"type":"boolean"},"pivot":{"type":"boolean"},"selection":{"type":"boolean"},"selection_outline":{"type":"boolean"},"show_widget":{"type":"boolean"},"widget_mode":{"minLength":1,"type":"string"}},"required":["mode_widgets","selection","pivot","editor_primitives","game_primitives","widget_mode"],"type":"object"},"realtime":{"type":"boolean"},"show_flags":{"items":{"enum":["Lighting","StaticMeshes"],"type":"string"},"type":"array","uniqueItems":true},"view_mode":{"minLength":1,"type":"string"}},"type":"object"}},"required":["state_patch"],"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="context",
@@ -14871,7 +14858,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="world.geometry_overlap",
-            binding_hash="sha256:26a07c1696b1036175133704fbe26d41bf6e16efadb9909060ed164fb6114b8f",
+            binding_hash="sha256:bad7ec1998d8e26b7618bbf88ba5a956426446aa682763eb384f730b75b16b31",
             namespace="world",
             method="geometry_overlap",
             parameters=(
@@ -14880,7 +14867,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="object",
                     required=False,
                     nullable=False,
-                    schema_json='{"additionalProperties":false,"properties":{"analysis_ref":{"type":"string"},"limit":{"maximum":200,"minimum":1,"type":"integer"},"margin_cm":{"minimum":0,"type":"number"},"near_distance_cm":{"maximum":10,"minimum":0,"type":"number"},"object_ref":{"type":"string"},"offset":{"minimum":0,"type":"integer"},"regions":{"items":{"additionalProperties":false,"properties":{"max_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"min_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"}},"required":["min_cm","max_cm"],"type":"object"},"type":"array"},"targets":{"items":{"type":"string"},"type":"array"},"workspace_root":{"type":"string"}},"type":"object"}',
+                    schema_json='{"additionalProperties":false,"properties":{"analysis_ref":{"type":"string"},"geometry_scope":{"enum":["all","main_pass_eligible"],"type":"string"},"highlight_seconds":{"maximum":10,"minimum":0,"type":"number"},"include_contours":{"type":"boolean"},"limit":{"maximum":200,"minimum":1,"type":"integer"},"margin_cm":{"minimum":0,"type":"number"},"near_distance_cm":{"maximum":10,"minimum":0,"type":"number"},"object_ref":{"type":"string"},"offset":{"minimum":0,"type":"integer"},"region_mode":{"enum":["exists","fragments"],"type":"string"},"regions":{"items":{"additionalProperties":false,"properties":{"max_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"min_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"}},"required":["min_cm","max_cm"],"type":"object"},"type":"array"},"targets":{"items":{"type":"string"},"type":"array"},"triangle_budget":{"minimum":1,"type":"integer"},"workspace_root":{"type":"string"}},"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="context",
@@ -15624,7 +15611,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="world.scene_context",
-            binding_hash="sha256:c845c6f4ba00e6436a294dd3bc3b5d5c9b791aca82e88fbf578281fa95742695",
+            binding_hash="sha256:c83d6aa3339ccb913904fb84004fd108797daf2e567bb1851891a85a1cfcbb74",
             namespace="world",
             method="scene_context",
             parameters=(
@@ -15633,7 +15620,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="object",
                     required=False,
                     nullable=False,
-                    schema_json='{"additionalProperties":false,"properties":{"analysis_ref":{"type":"string"},"limit":{"maximum":200,"minimum":1,"type":"integer"},"margin_cm":{"minimum":0,"type":"number"},"near_distance_cm":{"maximum":10,"minimum":0,"type":"number"},"object_ref":{"type":"string"},"offset":{"minimum":0,"type":"integer"},"regions":{"items":{"additionalProperties":false,"properties":{"max_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"min_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"}},"required":["min_cm","max_cm"],"type":"object"},"type":"array"},"targets":{"items":{"type":"string"},"type":"array"},"workspace_root":{"type":"string"}},"type":"object"}',
+                    schema_json='{"additionalProperties":false,"properties":{"analysis_ref":{"type":"string"},"highlight_seconds":{"maximum":10,"minimum":0,"type":"number"},"include_contours":{"type":"boolean"},"limit":{"maximum":200,"minimum":1,"type":"integer"},"margin_cm":{"minimum":0,"type":"number"},"near_distance_cm":{"maximum":10,"minimum":0,"type":"number"},"object_ref":{"type":"string"},"offset":{"minimum":0,"type":"integer"},"regions":{"items":{"additionalProperties":false,"properties":{"max_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"},"min_cm":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"}},"required":["min_cm","max_cm"],"type":"object"},"type":"array"},"surface_overlap":{"enum":["exists","fragments"],"type":"string"},"targets":{"items":{"type":"string"},"type":"array"},"triangle_budget":{"minimum":1,"type":"integer"},"volume_ref":{"minLength":1,"type":"string"},"workspace_root":{"type":"string"}},"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="context",
@@ -15685,7 +15672,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="world.streaming_levels",
-            binding_hash="sha256:94b0f98c6795629c8271ccdc8bd399cd596e8446d116cd0bd05b24f82eac77f3",
+            binding_hash="sha256:c8c67aef3a960326fba25625d8253a3166ca5231b85676af787e7aed4cd8c66a",
             namespace="world",
             method="streaming_levels",
             parameters=(
@@ -15694,7 +15681,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     wire_type="object",
                     required=False,
                     nullable=False,
-                    schema_json='{"additionalProperties":false,"properties":{"level_packages":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true}},"type":"object"}',
+                    schema_json='{"additionalProperties":false,"properties":{"level_packages":{"items":{"minLength":1,"type":"string"},"type":"array","uniqueItems":true},"volume_points_cm":{"items":{"additionalProperties":false,"properties":{"components":{"items":{"type":"number"},"maxItems":3,"minItems":3,"type":"array"}},"required":["components"],"type":"object"},"type":"array"}},"type":"object"}',
                 ),
                 CommandParameterBinding(
                     name="context",
@@ -15881,7 +15868,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
 )
 
 class GeneratedCommandNamespaces:
-    __slots__ = ("ai", "animation", "animation_rig_graph", "asset", "audio", "audio_media", "blueprint", "capture", "config", "content_graph", "deformer", "editor", "editor_project", "external", "fab", "graph", "job", "landscape", "material", "material_instance", "mesh", "metasound", "modeling", "niagara", "operation", "pcg", "physics", "project", "query", "reference", "rig", "skeletal_mesh", "sound_cue", "texture_graph", "timeline", "umg", "viewport", "world")
+    __slots__ = ("ai", "animation", "animation_rig_graph", "asset", "audio", "blueprint", "capture", "config", "content_graph", "deformer", "editor", "editor_project", "external", "fab", "graph", "job", "landscape", "material", "mesh", "metasound", "modeling", "niagara", "operation", "pcg", "physics", "project", "query", "reference", "rig", "skeletal_mesh", "sound_cue", "texture_graph", "timeline", "umg", "viewport", "world")
 
     def __init__(
         self,
@@ -15892,7 +15879,6 @@ class GeneratedCommandNamespaces:
         self.animation_rig_graph = AnimationRigGraphCommands(client)
         self.asset = AssetCommands(client)
         self.audio = AudioCommands(client)
-        self.audio_media = AudioMediaCommands(client)
         self.blueprint = BlueprintCommands(client)
         self.capture = CaptureCommands(client)
         self.config = ConfigCommands(client)
@@ -15906,7 +15892,6 @@ class GeneratedCommandNamespaces:
         self.job = JobCommands(client)
         self.landscape = LandscapeCommands(client)
         self.material = MaterialCommands(client)
-        self.material_instance = MaterialInstanceCommands(client)
         self.mesh = MeshCommands(client)
         self.metasound = MetasoundCommands(client)
         self.modeling = ModelingCommands(client)
@@ -15949,10 +15934,6 @@ class GeneratedClientBindingsMixin:
     @property
     def audio(self) -> AudioCommands:
         return self._generated_commands.audio
-
-    @property
-    def audio_media(self) -> AudioMediaCommands:
-        return self._generated_commands.audio_media
 
     @property
     def blueprint(self) -> BlueprintCommands:
@@ -16005,10 +15986,6 @@ class GeneratedClientBindingsMixin:
     @property
     def material(self) -> MaterialCommands:
         return self._generated_commands.material
-
-    @property
-    def material_instance(self) -> MaterialInstanceCommands:
-        return self._generated_commands.material_instance
 
     @property
     def mesh(self) -> MeshCommands:

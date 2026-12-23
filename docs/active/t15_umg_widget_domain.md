@@ -1,9 +1,12 @@
 # T15 UMG/Widget SDK Projection
 
+Open the Widget Blueprint or its creation candidate using `asset.open`. Edit widgets, bindings and graphs in its draft. Use `asset.find` for additions at the actual widget tree or graph position, then save with `asset.apply`. Native palette prototype and delegate observations use the UMG queries.
+
+## Existing workspace carrier and domain mechanics
+
 To create a generic function graph in an existing asset, edit the always-exported
 `graph_declarations` map with a readable name and `{ graph_kind: "function_graph" }`.
-Import and read the refreshed workspace before querying `client.blueprint.node_candidates(...)`
-for that new graph and adding its returned node name in a second ordinary import.
+After committing the graph declaration, use `asset.find(want="addable", template=True)` at its graph file and add the returned entry to its indicated collection.
 Export again only if the workspace was not refreshed. Graph-body
 name/kind are read-only references; nodes, pins, edges and layout stay in the
 body. Omit a function or macro declaration to remove that graph; leave its old,
@@ -15,7 +18,7 @@ Native identities remain server-owned; no extra files or manifest edits are need
 
 
 Use `workspace = client.content_graph.export_workspace(target, name="widgets")`
-and `workspace.import_changes()` for public Widget Blueprint HJSON editing.
+and `workspace.import_changes()` for edits in an existing content-graph workspace.
 Edit only ordinary files under `workspace.path`; there is no UMG-specific apply method. Query the creation
 surface for one target Widget Blueprint with
 `client.umg.widget_candidates(target, query=...)`. Use the shared
@@ -159,8 +162,7 @@ fail before publication. New empty animations use the persistent empty range
 `[0,0)` with native rate defaults. Tick-resolution edits use the shared native MovieScene
 time migration after the other edits in the same request; input times use the exported rate.
 For a new node in an existing graph, query
-`client.blueprint.node_candidates(target, graph_name, query=...)` and
-use its returned name in the new ordinary node entry. The server reuses the
+`client.asset.find(at=graph_position, want="addable", text=query, template=True)` and merge the chosen entry at its returned location. The server reuses the
 Blueprint candidate normalizer and native action; no node type or GUID is supplied
 by the caller. Read the refreshed workspace after creation for the settled pin interface and
 native grid placement before editing existing values.

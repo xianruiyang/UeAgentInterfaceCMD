@@ -70,6 +70,37 @@ The normal SDK resolves short project-relative sources to absolute wire paths
 privately. Raw CLI absolute-path forms are machine integration surfaces and are
 not model guidance.
 
+### Check placed surfaces before a StaticMesh reimport
+
+```python
+result = client.asset.reimport_static_mesh(
+    "SourceArt/Bridge/Abutment.fbx",
+    "/Game/Bridge/Abutment.Abutment",
+    options={"surface_overlap": "fragments", "surface_triangle_budget": 250000},
+)
+if result.operation:
+    result = result.operation.finish_result()
+result.raise_for_error()
+report = result.payload["surface_overlap"]
+```
+
+Choose `exists` to stop on the first confirmed pair or `fragments` for bounded
+per-pair areas, positions and samples. The optional triangle budget counts
+candidate triangle pairs. Omitting the options keeps the normal reimport cost.
+The preflight projects the incoming native FBX source LOD0 at each eligible
+loaded placement that references the target. Nearby StaticMesh instances,
+DynamicMesh components and Landscape tiles supply same-facing surfaces. Two placements
+of the same mesh both receive the proposed shape. Distinct triangles within one
+placement are outside scope.
+
+Read `presence` together with `region_coverage_complete`, the reported limits
+and pair completeness. A partial report can already establish a positive hit.
+Unknown pipeline settings, unavailable geometry and exhausted budgets can leave
+the answer undetermined. This diagnostic is opt-in and advisory. Its findings
+do not affect the native reimport outcome. The representation is source geometry
+in the loaded editor world; view-dependent render LOD, material displacement and
+individual rendered pixels are outside its coverage.
+
 For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
 Search matches only positive tokens from registered command names, registered keywords and
 registered synonyms; execute the selected generated SDK method unchanged.

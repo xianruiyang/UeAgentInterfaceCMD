@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import os
 from pathlib import Path, PurePosixPath
 import shutil
-from typing import Any, Literal
+from typing import Any, BinaryIO, Literal
 
 from .errors import ProtocolError, UsageError
 from .external_source import ProjectFileHandle
@@ -84,7 +85,8 @@ class ArtifactHandle:
 
         By default a different existing file selects a numbered sibling. Use
         on_conflict="error" when the exact destination is required. Failure only
-        affects this local copy: the operation and its artifact remain available.
+        affects this local copy. Automatic capture artifacts are available for
+        24 hours after the operation reaches its terminal state.
         """
 
         if on_conflict not in ("rename", "error"):
@@ -94,23 +96,37 @@ class ArtifactHandle:
                                              **({"actual_value": on_conflict} if isinstance(on_conflict, str)
                                                 else {"actual_type": type(on_conflict).__name__})})
         target = ProjectFileHandle(self._client, destination)
-        requested_relative = target.path
         requested = Path(target._wire_value())
         phase = "inspect_source"
         try:
-            if not self._absolute_path.is_file():
-                raise UsageError.at_source(
-                    code="artifact_source_missing",
-                    message="artifact source is not an available local file",
-                    facts={"phase": phase, "property_path": "artifact", "expected_value": "existing file"},
-                )
-            phase = "create_destination_directory"
+            try:
+                source = self._absolute_path.open("rb")
+            except (FileNotFoundError, IsADirectoryError, PermissionError) as exc:
+                if isinstance(exc, PermissionError) and self._absolute_path.is_file():
+                    raise
+                message = "artifact source is not an available local file"
+                if self._media_type and self._media_type.startswith("image/"):
+                    message += "; automatic capture images expire 24 hours after the operation ends"
+                raise UsageError.at_source(code="artifact_source_missing", message=message,
+                                          facts={"phase": phase, "property_path": "artifact",
+                                                 "expected_value": "existing file"}) from None
+            with source:
+                return self._copy_to(source, requested, target, on_conflict)
+        except OSError as exc:
+            raise _materialize_failure(exc, phase=phase, destination=target.path) from None
+
+    def _copy_to(self, source: BinaryIO, requested: Path, target: ProjectFileHandle,
+                 on_conflict: str) -> ProjectFileHandle:
+        phase = "create_destination_directory"
+        requested_relative = target.path
+        try:
             requested.parent.mkdir(parents=True, exist_ok=True)
             index = 0
             while True:
                 output = requested if index == 0 else requested.with_name(
                     f"{requested.stem}-{index}{requested.suffix}")
-                target = ProjectFileHandle(self._client, requested_relative.with_name(output.name))
+                if index:
+                    target = ProjectFileHandle(self._client, requested_relative.with_name(output.name))
                 phase = "open_destination"
                 try:
                     stream = output.open("xb")
@@ -119,7 +135,7 @@ class ArtifactHandle:
                     # Windows reports an existing directory as PermissionError.
                     if not output.exists() and not output.is_symlink():
                         raise
-                    if output.is_file() and _same_content(self._absolute_path, output):
+                    if output.is_file() and _same_content(source, output):
                         return target
                     if on_conflict == "error":
                         raise UsageError.at_source(
@@ -132,7 +148,7 @@ class ArtifactHandle:
                     continue
                 try:
                     phase = "copy_artifact"
-                    with stream, self._absolute_path.open("rb") as source:
+                    with stream:
                         shutil.copyfileobj(source, stream)
                 except BaseException as copy_exc:
                     # Remove only the incomplete file exclusively created here.
@@ -152,17 +168,20 @@ class ArtifactHandle:
             raise _materialize_failure(exc, phase=phase, destination=target.path) from None
 
 
-def _same_content(source: Path, destination: Path) -> bool:
+def _same_content(source: BinaryIO, destination: Path) -> bool:
     """Compare bytes, not timestamps or a stale cross-call file comparison cache."""
-    if source.stat().st_size != destination.stat().st_size:
+    if os.fstat(source.fileno()).st_size != destination.stat().st_size:
         return False
-    with source.open("rb") as left, destination.open("rb") as right:
-        while True:
-            block = left.read(1024 * 1024)
-            if block != right.read(1024 * 1024):
-                return False
-            if not block:
-                return True
+    try:
+        with destination.open("rb") as right:
+            while True:
+                block = source.read(1024 * 1024)
+                if block != right.read(1024 * 1024):
+                    return False
+                if not block:
+                    return True
+    finally:
+        source.seek(0)
 
 
 def _from_payload(client: Any, payload: object) -> tuple[ArtifactHandle, ...]:

@@ -164,10 +164,10 @@ class Client(GeneratedClientBindingsMixin):
                 code="command_binding_unknown",
                 message=f"command binding is unknown: {command_id}",
             )
-        return self.execute_exact(
-            binding.command_id,
-            params,
-        )
+        result = self.execute_exact(binding.command_id, params)
+        if binding.command_id == "asset.apply" and result.operation is not None:
+            return result.operation._finish_result(first_status=result, poll_from_start=True)
+        return result
 
     def execute_exact(self, command_id, params):
         """Send one exact projected command without aliases or replay."""

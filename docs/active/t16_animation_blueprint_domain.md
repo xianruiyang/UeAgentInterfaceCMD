@@ -1,9 +1,13 @@
 # T16 Animation Blueprint SDK Projection
 
+Use `asset.open` on the Animation Blueprint or its creation candidate, supplying the requested skeleton or template choice. Locate K2 nodes on their draft graph or pin with `asset.find`. Animation Layer interfaces have their own native factory. The state-machine prototype menu retains its context and class settings.
+
+## Existing workspace carrier and domain mechanics
+
 Ordinary Blueprint-family workspaces always include a `graph_declarations` map.
 Add a readable graph name with `{ graph_kind: "function_graph" }` in that existing
 collection document, then call the workspace handle's `import_changes()` and
-export a fresh workspace. Query `blueprint.node_candidates` for the now-existing
+export a fresh workspace. Query `asset.find(want="addable")` for the now-existing
 graph before adding a returned node name to its ordinary `nodes` map in a second
 import. Do not create extra graph files or edit the hidden manifest. The server
 captures native graph/node/pin identity and owns creation replay.
@@ -48,7 +52,7 @@ Existing Animation Blueprints consume common root properties, Blueprint members
 and class defaults through ordinary workspaces. Ordinary node creation/deletion,
 properties, pin defaults, pose connections, layout, and transition-rule graph
 nodes use the shared Blueprint projector and prepared mutation with the native
-K2-derived schema. Query `blueprint.node_candidates` for the captured graph,
+K2-derived schema. Query `asset.find(want="addable")` for the captured graph,
 including nested State and transition-rule graphs. State-machine topology
 remains with the Animation owner; no second animation node format is required.
 Locate nested graphs using the exported read-only `display_name`/`parent_graph`.

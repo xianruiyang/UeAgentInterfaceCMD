@@ -79,6 +79,16 @@ rather than claiming that every selected asset had its own reference blocker.
 restoring files alone is insufficient. The original operation error is retained
 separately from any unconfirmed recovery reported in `failure_reason`.
 
+Native-reference diagnostics report an optional `gc_reference_sample` when Unreal's
+transient GC bridge refers to a target or one of its children. An identified sample
+names the directly held object and one native holder. An unresolved sample leaves
+the holder unknown. Neither result grants permission to release the reference.
+When ordinary deletion refuses a whole native set with zero deletions,
+`original_state_verified_without_reload=true` means UAI independently matched
+the durable before-images, registry entries and resident object identities before
+closing the failed operation without reloading the packages. Partial native deletion
+and unconfirmed original state retain normal durable recovery.
+
 Deleting an ordinary registered SoundSubmix includes native audio-device
 unregistration. Required/default device submixes and active source voices are
 refused, and normal asset-reference checks still apply. Failure recovery rebinds

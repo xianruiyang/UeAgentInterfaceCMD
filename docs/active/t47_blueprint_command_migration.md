@@ -1,26 +1,6 @@
 # Blueprint commands through the default SDK
 
-For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
-The normal SDK methods are:
-
-```python
-client.blueprint.asset_create(
-    asset_name="BP_Example",
-    package_path="/Game/Examples",
-    parent_class_ref="/Script/Engine.Actor",
-)
-client.blueprint.component_events_discover(...)
-```
-
-`parent_class_ref` accepts a known native class reference or a verified Blueprint
-generated-class reference. A known standard reference does not require a preceding
-candidate lookup. Factory, placeable-actor, component and node candidates describe
-their own creation surfaces; they are not Blueprint parent-class lookup commands.
-
-The equivalent CLI entry is
-`ueagentinterfacecmd exec <command-name> --params-json <json-object>`. There is no
-task-specific generated module, historical alias, or Python Blueprint business
-implementation.
+Create a Blueprint with the folder factory, passing its chosen parent class in `create.inputs.parent`. Open the draft at the destination package and commit with `asset.apply`. Query component delegates and binding state with `client.blueprint.component_events_discover(...)`.
 
 Component-event discovery accepts the exact Actor Blueprint asset and component,
 then returns real `BlueprintAssignable`

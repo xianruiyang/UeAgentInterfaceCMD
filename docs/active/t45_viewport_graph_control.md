@@ -132,7 +132,14 @@ and `StaticMeshes`). The array replaces enabled flags within that subset;
 omitted members are disabled, while other engine flags are unchanged. Both
 update and restore validate all supplied state before changing the viewport.
 Pass the complete `state_read.payload` as the restoration snapshot so that
-configured preferences are preserved alongside effective state.
+configured preferences are preserved alongside effective state. `interaction`
+also observes independent `show_widget` and `selection_outline` booleans; these
+are distinct from `mode_widgets`, `selection` and `widget_mode`. UE Game View
+can hide the independent widget. Restore applies supplied fields after the Game
+View transition. Older snapshots may omit the two added booleans: omission
+means unknown/unchanged, never `false`. Such an old snapshot cannot restore an
+independent state that it did not observe. The curated `show_flags` array is not
+a complete snapshot of all engine show flags.
 
 For a graph, first open or otherwise own a real graph editor, then use the
 readable `UEdGraph` path as target and `asset_editor`:

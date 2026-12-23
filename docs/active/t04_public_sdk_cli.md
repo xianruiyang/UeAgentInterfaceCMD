@@ -107,14 +107,31 @@ import. Typed import errors retain `mutation_started` when supplied by the owner
 These are coordinator facts, not client inferences; see the Plugin's
 `docs/contracts/simple_authoring_typed_crud.md` for transaction ownership.
 
-`content_graph.export_workspace` defaults to the current `v4` complete workspace.
-The existing publisher migrates a directory's machine metadata atomically while
-retaining authored bytes, unapplied edits and its consumption state. Explicit
-`workspace_format="v2"` or `"v3"` retains the legacy whole-model fingerprint
-contract and its actual computation. Old plugin writers must not resume writing
-a migrated v4 directory; compatibility is handled by the current service reader,
-not by assuming an unknown old binary understands a future version. Default
-committed export never silently becomes full export when observation is missing.
+A new `content_graph.export_workspace` directory defaults to `v6` (schema /6.3).
+Explicit v2 through v5 keep their public schema and publication protocol. Fresh
+directories and supported full rebuilds of v2 through v5 use the same readable
+owner paths and UMB2 shards. UMB2 uses width-selected
+physical offsets and field indices, derives each captured section from its metadata,
+and encodes exact lowercase SHA-256 strings in metadata hash slots as 32 digest bytes.
+Existing /6.2 directories continue to read and write UMB1. Each machine shard stores
+inventory and captured records in one file and shares equal encoded field values
+within that shard. Row and field offsets address its physical binary bytes.
+Older /6 and /6.1 directories retain separate UTF-8 inventory and baseline files.
+A Level property identity in the /6 family can use the
+exact captured field name and the world path of the same publication. Readers
+restore its complete identity and typed values before semantic comparison.
+Existing directories keep their internal schema. Follow each editable source key in
+`examples/index.hjson` to its shared, read-only guide and apply the guide
+`at` pointers to that source. Earlier /6 directories keep their per-file guides.
+An ordinary refresh preserves the existing machine organization. Omitting the selector preserves
+the public v4, v5 or v6 format. Readers of newly written directories must support UMB2. Switching to or
+from the v5 or v6 machine encoding requires an empty directory. Existing explicit
+v2/v3 formats retain the legacy full-model fingerprint and their earlier default
+upgrade behavior. After an Editor restart, an explicit full read can compare a
+changed Actor/component collection with its verified published baseline. When it
+finds unapplied edits it returns `workspace_incremental_unapplied_edits` and
+preserves the draft. The refused export leaves the continuous publication origin
+unestablished. Committed export still requires that origin.
 The stream consumption frontier advances only over complete represented commits;
 another workspace/profile consumes independently. A post-apply error's typed
 custody belongs to that original request; resume/inspect and refresh-only do not

@@ -1,5 +1,7 @@
 # PCG commands through the default SDK
 
+Create a PCG Graph from its folder candidate with `asset.open` and save the draft with `asset.apply`. Converting Level data remains `pcg.data_asset.create_from_level`.
+
 For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
 The normal SDK methods are:
 

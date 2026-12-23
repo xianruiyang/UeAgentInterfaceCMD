@@ -1,9 +1,13 @@
 # T23 Animation/Curve domain through the default SDK
 
+Open the 1D or 2D Blend Space factory with `create.inputs.skeleton`. Write the desired axes and samples in the draft and save with `asset.apply`. Pose, root-motion and Blend Space sampling are native queries.
+
+## Existing workspace carrier and domain mechanics
+
 Discover current contracts with `client.query.command_search(...)` and the
 generated SDK. Use `client.content_graph.import_inline(target, document)` for
 inline documents or `workspace.import_changes()` for an exported workspace;
-independent readback uses `client.content_graph.structure(...)` or a fresh export.
+independent readback uses `client.content_graph.compound(target, input={"section": "structure", "options": {}})` or a fresh export.
 The shared `client.content_graph.export_workspace(...)` command publishes the
 registered AnimSequence, BlendSpace, AnimMontage or PoseAsset authoring workspace for existing assets.
 Semantic-directory import includes declared root UObject properties and the

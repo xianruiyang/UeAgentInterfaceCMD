@@ -38,6 +38,11 @@ receipt.raise_for_error()
 # Published receipt.artifacts remain available after operation release.
 ```
 
+Use `operation.finish_result()` for the original command result. When supported
+by the server, the SDK can omit duplicate terminal command payloads on internal
+resume and release calls. It still reads and stores the full receipt before
+release. Standalone `resume()` and `release()` keep their existing response shapes.
+
 `wait()` starts accepted work and returns a terminal receipt without removing
 the server record. `finish()` additionally saves that receipt and releases the
 record. `close(reason)` requests cancellation, drains native cleanup, and saves
@@ -97,7 +102,10 @@ It is no longer required to close the initial-response gap.
 In another process, `client.operation.recover(name)` confirms the retained
 original request or saved handle without resubmitting business work. If local
 custody is missing, `client.operation.discover()` lists operations retained for
-the authenticated local principal. `client.operation.takeover(name)` explicitly
+the authenticated local principal. Its local names are short decimal numbers.
+Repeated discovery reuses the saved name, including names published by older SDKs.
+An existing user-named checkpoint keeps its placement.
+`client.operation.takeover(name)` explicitly
 rotates custody for a selected discovery entry; old handles lose access.
 The principal is shared by authenticated local clients, not an agent identity.
 Discovery alone does not take ownership. A lost takeover reply is itself
