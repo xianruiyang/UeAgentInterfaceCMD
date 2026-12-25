@@ -141,6 +141,16 @@ def capture(clip, direction, *, center=None, height_cm=None, size=(720, 720), di
 
 def movies(clip, prefix, directions, *, speeds=(1.,), repeat=1, **camera):
     """Render each view once, optionally with capture's debug markers. Encode all views side by side."""
+    # Validate every destination before allocating any UE captures.
+    outputs = []
+    for speed in speeds:
+        video._seconds(speed)
+        relative = f"{prefix}-{speed:g}x.mp4"
+        path, _ = video.resolve_project_relative(clip.client, relative)
+        video._output(path)
+        outputs.append((relative, speed))
+    if not outputs:
+        return []
     if isinstance(directions, View):
         view = directions
         directions = [view.direction]
@@ -156,4 +166,5 @@ def movies(clip, prefix, directions, *, speeds=(1.,), repeat=1, **camera):
     if "debug" in camera and not isinstance(camera["debug"], (bool, str)):
         camera["debug"] = tuple(camera["debug"])
     views = [capture(clip, direction, **camera) for direction in directions]
-    return [video.encode_views(views, f"{prefix}-{s:g}x.mp4", speed=s, repeat=repeat) for s in speeds]
+    return [video.encode_views(views, destination, speed=speed, repeat=repeat)
+            for destination, speed in outputs]

@@ -159,6 +159,33 @@ when necessary, the short readable semantic `select` fields needed to disambigua
 object. Node identity, position, ownership, and relations remain in the
 surrounding edit:
 
+`asset.find` with `want="addable", template=True` on `graph.hjson` at
+`["graph","nodes"]` returns a complete `entry` that can be merged directly into
+the node collection. When using a name from `ai.behavior.candidates`, the same
+draft also accepts the compact form below. The graph resolves node types from
+the asset's own menu. A root is intrinsic. Its alias is local to the draft.
+Write connections on the receiving input. In UE 5.9 the native root's output
+pin is named `In` despite its direction. Read actual `outputs` from the node
+template. The example shows the contents of `graph.nodes` for a new tree.
+
+```hjson
+{
+  Root: {role: "root"}
+  Choice: {
+    candidate: {name: "Selector"}
+    pos: {x: 0, y: 200}
+    inputs: {In: {from: [{node: "Root", pin: "In"}]}}
+  }
+  Wait1: {
+    candidate: {name: "Wait"}
+    inputs: {In: {from: [{node: "Choice", pin: "Out"}]}}
+  }
+}
+```
+
+For a service, add a sibling row to that same collection. Resolve the parent
+by its alias even when it appears later in the file.
+
 ```hjson
 nodes: {
   Focus1: {

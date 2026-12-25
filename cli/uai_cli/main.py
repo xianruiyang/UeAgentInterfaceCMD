@@ -205,6 +205,11 @@ def _run_exec(args) -> int:
     with _connect(args) as client:
         try:
             result = client.execute(args.command_id, params)
+            if args.command_id == "editor.session" and result.ok and result.operation is not None:
+                # A CLI process has no next dependent SDK call to drive a map change.
+                completed = client.operation._finish_world_transition()
+                if completed is not None:
+                    result = completed
         except uai.ServerCommandError as error:
             result = error.result
     value = _result_value(result)

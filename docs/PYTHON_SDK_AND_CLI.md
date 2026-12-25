@@ -86,28 +86,62 @@ with uai.connect_project() as client:
 显式指定目录时只使用该目录；同一目录存在多个项目时须指定文件。可选 `io_timeout_seconds` 控制调用超时。
 连接复用项目 UAI 配置，临时连接文件不含凭据且离开上下文时清理。独立连接继续使用下述 `uai.connect()`。
 
-### 编辑 Input Action 草稿
+### 直接读改已定位的 HJSON
 
-在内容目录查询可创建的类型，将返回的 `create` 原样传给 `open`。`open` 返回本机草稿目录和相对文件名。可以直接提交默认草稿，也可以先按 UE 类别在属性文件里修改 `value`。
+已安装 `authoring` 依赖的本地 SDK 可用 `client.draft(opened, hit)` 接收一项查询结果、它的 `at`、新增模板的 `into` 或草稿内文件名。省略第二项时，传 `opened` 则读取该次打开的文件与选中位置，传草稿目录则读资产入口。与 `client.draft_file` 共用项目及路径校验。这里不发 UE 请求，不解析资产含义，也不会自动提交。
+
+跨脚本可沿用上一段拿到的目录 `directory`。目录接受字符串或 `Path`，可用绝对路径或相对于连接项目的 `tmp/uai-drafts/…`。`client.draft(directory)`、`client.asset.find(at=directory)`、`client.asset.open(at=directory)`、`client.asset.apply([directory])` 的目录基准一致。第二项文件名和地址的 `file` 仍相对于草稿目录。旧草稿没有入口记录时，显式传入文件名或重新 `asset.open` 一次。目录提交仍包含该草稿的全部改动，支持单文件提交的资产可传 `[doc.path]`。
 
 ```python
-with uai.connect_project() as client:
-    found = client.asset.find(at={"folder": "/Game/Input"}, want="addable", text="Input Action")
-    found.raise_for_error()
-    opened = client.asset.open(at="/Game/Input/IA_Jump", create=found.payload["items"][0]["create"])
-    opened.raise_for_error()
-    draft = opened.payload["draft"]
-    checked = client.asset.apply(drafts=[draft], mode="check")
-    checked.raise_for_error()
-    saved = client.asset.apply(drafts=[draft])
-    saved.raise_for_error()
+with uai.connect_project() as c:
+    opened = c.asset.open(at=asset).raise_for_error()
+    matches = c.asset.find(at=opened, text=name).raise_for_error().payload
+    [hit] = matches["items"]  # 已确认范围内唯一且没有下一页
+    doc = c.draft(opened, hit)
+    assert doc.value["value"] == old
+    doc.value["value"] = new
+    doc.save()
+    saved = c.asset.apply([opened]).raise_for_error().payload
+    print(saved["status"], saved.get("warnings"), saved.get("readback"))
 ```
+
+`doc.path` 指向真实文件，`doc.key` 是逐级键和数组下标，带点号的名字仍是单个键。`doc.value` 指向选中处，`doc.root` 是同一个文件的根。修改同一文件内的多处值应共用一个对象。只在需要编辑已有文件时使用此方法。候选声明的新文件用 `draft_file` 取得路径，写入返回的 `document`，再按实际键编辑。
+
+`doc.matches("名称一", "名称二")` 在已打开的当前文件中按键名或字符串值做不区分大小写的字面子串查询，返回 `[(键路径, 叶值), ...]`。任一词命中即可，容器键命中时包含其下叶值。可在同一次调用对照多处关联值。结果会反映尚未写回的本地编辑，不解析 UE 关系，也不跨文件或触发 UE 请求。跨文件定位、原生语义或未导出成员仍用 `asset.find`。
+
+`save()` 仅写 HJSON，无差异返回 False。改已有标量时保留其他原文、注释、BOM 和换行，增加对象字段时只插入新成员。移除字典键、改变数组长度或替换类型可能重写该容器内部的格式和注释，需要逐字保留时用 `draft_file`。省略字段、显式删除和继承按服务端契约区分。重复键、所选位置不存在或写前发现文件已经变化时，先读回原文/最新草稿再合并，SDK 不代选、不覆盖已检测到的外部改动。保存后从 UE 返回的原生读回和重新打开的草稿核对结果，改名、移图或分片变化后应重新定位。
+
+### 编辑 Input Action 草稿
+
+从目录选择正确的工厂，按候选的 `needs` 补足新资产需要的输入。以下示例假定只有一个匹配工厂。多个候选时先按工厂、父类或目标上下文消歧。调用 `open` 得到本机草稿，允许先修改需要的属性，也可以提交默认草稿。
+
+```python
+import uai
+
+with uai.connect_project() as client:
+    found = client.asset.find(at={"folder": "/Game/Input"}, want="addable",
+                              text="Input Action").raise_for_error()
+    [factory] = [it["create"] for it in found.payload["items"] if "create" in it]
+    opened = client.asset.open(at="/Game/Input/IA_Jump", create=factory).raise_for_error()
+    saved = client.asset.apply(drafts=[opened]).raise_for_error()
+    print(saved.payload["status"], saved.payload.get("issues", []))
+```
+
+本地配套 SDK 在已有的 `at` 和 `drafts` 参数中接受成功的打开回执或其 payload。需要单独预检时用 `client.asset.apply([opened], mode="check")`。已发行的旧 SDK 和 CLI 继续用 `draft = opened.payload["draft"]` 指向同一目录，CLI 直接传入实际路径和返回的地址。
+
+`at=opened` 查询整个草稿。`at=hit` 可复用命中的位置。指定分片时传 `at={"root": opened.payload["draft"], "file": file, "key": keys}`。SDK 也保留含显式 `key` 的 `draft/file/key` 选择，空数组选择文件根。提交的 `drafts=[opened]` 仍以目录为单位。
+
+实际写入后逐包查 `saved.payload.get("readback", [])`。蓝图、Control Rig、材质和 Niagara 提供 `row["result"].get("compile_status")`。`up_to_date` 与 `up_to_date_with_warnings` 分别表示受检范围通过、通过但有警告。缺字段、继承、无独立编译状态、仅检查和未改动都不能当作编译通过。使用 `scope="both"` 时先取 `payload["content"]`。
+
+已有图可直接检查 `row.get("graphs", {}).get(hit["at"]["file"])`。回执只覆盖被抽取的修改地址所在图。`nodes`、`links` 为保存后的节点和输入连线数量，`same_ids` 对比打开时与提交后整张图的节点键和原生 GUID。标识覆盖不完整时省略 `same_ids`。连线数量相等仍需检查端点，按需用再次打开的 `doc.root` 与预期整图比较。
 
 CLI 使用同一组参数。例如 `ueagentinterfacecmd exec asset.find --params-json '{"at":{"folder":"/Game/Input"},"want":"addable","text":"Input Action"}'`。填写枚举时可对所在字段查 `want="rules"`；向空数组增加触发器时查 `want="addable", template=True`，将返回的 `entry` 加到 `into` 所指的数组。发生错误时按 `issues[].at.file` 和 `issues[].at.key` 找到原处。
 
-再次打开已有 Input Action 草稿时，`asset.open(at=draft)` 会保留尚未提交的修改，并纳入 UE 已保存的其他字段。两个编辑者更改了同一个值时，`issues` 给出 `opened`、`current`、`desired` 和该值的地址。确认使用草稿值后，在 `asset.apply` 的 `resolve` 数组传入带该 `at`、`current` 的项。UE 现值再次变化时需要重新确认。
+再次打开已有 Input Action 草稿时，`asset.open(at=opened)` 或 `asset.open(at=draft)` 会保留尚未提交的修改，并纳入 UE 已保存的其他字段。两个编辑者更改了同一个值时，`issues` 给出 `opened`、`current`、`desired` 和该值的地址。确认使用草稿值后，在 `asset.apply` 的 `resolve` 数组传入带该 `at`、`current` 的项。UE 现值再次变化时需要重新确认。
 
 提交已经保存原生资产、但本地草稿尚未刷新时，结果包含 `draft_refresh_pending`。解除文件占用后对同一目录执行 `asset.open` 即可恢复发布。`asset.find` 和 `apply(mode="check")` 保持只读。缺失基线的 Input Action 草稿会保留原文件，`open` 可给出另一份当前原生资产的草稿位置供比较。
+
+当字段受条件、继承或覆盖控制时，查该字段的 `want="rules"`，结合 `condition`、`depends_on` 和当前 `enabled` 判断。修改多个关联字段时可将需要的开关和值一并提交。按需读取回执中的 `effects`。其中 `state="expected"` 是预检，`state="saved"` 表明值已写入。若 `enabled=false`，查看 `effective_source` 或按该条目的 `at` 查询 `source="ue"`，确认实际使用的来源。没有 `effects` 时不推断所有字段都已启用。再次打开旧草稿遇到字段消失、类型或单位冲突时，先按定位保留并核对原改动，再选择当前字段。
 
 ### 创建资产、添加成员和读取原生字段
 
@@ -115,7 +149,7 @@ CLI 使用同一组参数。例如 `ueagentinterfacecmd exec asset.find --params
 
 蓝图、Widget Blueprint、材质实例、AI 资产、PCG 图、音频图、Texture Graph、Level Sequence、Blend Space、Optimus 图和 Mesh Deformer Collection 均按目标目录的候选创建。蓝图在 `create.inputs.parent` 选择父类，材质实例在同名键选择父材质，Blend Space 选择维度对应的工厂并填写 `inputs.skeleton`，Optimus 填写 `inputs.skeletal_mesh`。StateTree 选择 `inputs.schema`；原 AI 创建入口的默认类为 `/Script/GameplayStateTreeModule.StateTreeAIComponentSchema`。Sequence 的轨道、范围与绑定，Blend Space 的轴与采样点都可在首次提交前写入草稿。
 
-在已有蓝图图、引脚或父组件的位置查询 `client.asset.find(at=position, want="addable", text=label, template=True)`。将选中的 `entry` 加入 `into` 所指的集合。如返回 `choose`，用其中一项作 `select` 继续查询。从已有 Niagara 资产复制模板并编译时，用 `client.niagara.asset_duplicate(source_ref, target_ref)`。草稿菜单还未接管的包构造器可通过 `client.asset.factory_candidates("asset.object.create")` 查询，选中后交给 `client.asset.object_create`。
+在蓝图草稿根、成员集合、图、引脚或父组件的位置查询 `client.asset.find(at=position, want="addable", text=label, template=True)`。将选中的 `entry` 加入 `into` 所指的集合。新函数使用返回的 `document` 建图，入口由 UE 生成。返回 `choose` 时用其中一项作 `select` 继续查询。从已有 Niagara 资产复制模板并编译时，用 `client.niagara.asset_duplicate(source_ref, target_ref)`。草稿菜单还未接管的包构造器可通过 `client.asset.factory_candidates("asset.object.create")` 查询，选中后交给 `client.asset.object_create`。
 
 IK Rig 和 IK Retargeter 也使用目录候选和 `asset.open`。在首次提交前，IK Rig 的 `rig.hjson` 可填写 `preview_mesh`，IK Retargeter 可填写 `rigs.source` 和 `rigs.target`。从骨架导入 Control Rig 的骨层级、直接创建空默认网格的形状库、创建动画层接口，各有独立原生入口。[动画 Rig 创建与公开 SDK](active/t57_animation_rig_command_migration.md)
 
@@ -141,13 +175,31 @@ rows = observation.payload["sections"].get("properties", [])
 
 做关卡摆放时，可用 `client.asset.open(at=map_path, profile_id="scene_editing")` 打开单独的精简草稿。它保留成员、挂接、变换、网格与材质覆盖、原生灯光亮度和衰减半径，以及 PostProcessVolume 的完整 Settings。碰撞、物理、其他灯光参数、PCG 和建模配方使用默认完整草稿。两种草稿可同时存在。查找、重开、重面检测和提交传所选的 `draft`，无需再次指定模式；省略的属性保留 UE 中的值。
 
+连续操作时可直接从查询得到本地文件。下面假设已有地图和唯一匹配的 Actor。文件名可能来自分组内的另一个 Actor，选中对象的位置以 `key` 为准。
+
+```python
+with uai.connect_project() as client:
+    opened = client.asset.open(at=map_path, profile_id="scene_editing").raise_for_error()
+    found = client.asset.find(at=opened, want="existing", text=actor_label,
+                              where={"kind": "actor"}).raise_for_error()
+    [hit] = found.payload["items"]
+    path = client.draft_file(opened, hit)
+    print(path, hit["at"]["key"])
+```
+
+`client.draft_file(opened)` 取入口文件，第二个参数可以是单个带 `at` 的命中、带 `into` 的模板、相对文件名或同一草稿内的绝对文件名。新增模板的目标文件可能还待创建。多项命中时先看父级、图、组件和关系。文件定位依赖本地连接项目及所选草稿，跨项目、跨草稿和越界路径会给出 `draft_location_invalid`。查该命中的子项时可直接传 `at=hit`。已有明确业务位置时保留完整 `root/file/key`。
+
 在某个组件的属性行调用 `client.asset.find(at={"root": draft, "file": actor_file, "key": ["actors", actor, "components", component, "properties", category, field]}, want="rules")` 可读当前位置的值与填写规则。`source="ue"` 从实际对象读取，`source="draft"` 从选定草稿读取。对引用值或挂接父级使用 `want="relations"`，返回位置可继续查询。
 
-直接修改 Actor 文档后用 `client.asset.apply([draft], mode="check")` 预检，再用 `client.asset.apply([draft])` 提交。增加 Actor 时给出原生 `class`、`state.label` 和所属的 `state.level` 包路径。组件以原生名称为键。保持身份的 Actor 改名修改 `state.label`；显式移除所选成员填写 `{"$delete": true}`。将父 Actor 的 `{file,key}` 地址写入 `state.attachment.parent.at` 可修改挂接。保存后的实际状态和联动的修改会回到相应文档，独立草稿有各自的未提交内容。
+增加 Actor 时在目标分片的 `["actors"]` 查 `want="addable", text=类名, template=True`。[唯一匹配的条目](active/t26_level_world_domain.md#actor-creation-and-component-scope)已含原生类或蓝图生成类的路径。标签和所属关卡默认取实例键与分片。修改 `state.label` 可保留身份改名，`state.attachment.parent.at` 填父 Actor 的 `{file,key}` 可修改挂接。组件以原生名称为键。明确删除用 `{"$delete": true}`。
+
+保存草稿后可用 `client.asset.apply([draft], mode="check")` 预检，用 `client.asset.apply([draft])` 提交。重开核实实际状态和联动修改。独立草稿各自保留未提交内容。
 
 可建模实体的组件在 `geometry` 中记录几何计数、修订和可编辑配方。编辑 `geometry.recipe` 后，提交会重新计算原生几何。烘焙网格另用 `mesh.modeling_session("create_static_mesh_asset", ...)`；要令组件使用烘焙结果，再改其网格引用。建模读取的位置与草稿冲突时，错误中会返回打开值、草稿值和 UE 现值，调用者可显式指定输入依据。
 
-在打开的目标地图上，`client.world.scene_context(input={"workspace_root": draft, "surface_overlap": "exists"})` 可检查草稿中相关摆放对重叠面的影响。网格重导用 `surface_overlap` 选项检查既有摆放。命中时可在检查完其余范围前返回 `present`；`absent_in_examined_source` 的结论限于响应记录的区域与来源。
+同一 SDK 客户端用 `world_context` 创建空地图或切换已有地图后，可以立即打开目标地图。首次依赖该地图的调用会等待完成并释放，切换失败时返回原错误。单独发起切换后不再读取时用 `result.operation.finish()` 收尾。CLI 对这两种一次性操作直接返回终态。查询可放置类型时，`client.world.actor_candidates` 可直接用保存后的地图包名。
+
+在当前地图上，`client.world.scene_context(input={"workspace_root": draft, "surface_overlap": "exists"}).raise_for_error()` 直接返回包含 `payload["analysis"]["surface_overlap"]` 的业务结果。需要显式观察或取消时可用 `execute_exact` 获取原始响应。网格重导用 `surface_overlap` 检查既有摆放。命中可提前返回 `present`，`absent_in_examined_source` 只覆盖响应记录的区域与来源。
 
 分区地图的 `level.hjson` 在 `state.data_layers` 下按 Data Layer Asset 对象路径保存 `initially_visible` 和 Runtime Data Layer 的 `initial_runtime_state`。用 `world.partition` 读 Actor 描述符当前的 `loaded` 与 `spatially_loaded`，用 `world.data_layers` 观察当前 Editor 可见性。临时切换可见性使用可关闭的 `data-layer-editor-state` 会话。HLOD 的计划与生成各有独立的 World Build 操作。
 
@@ -211,7 +263,9 @@ else:
     print(result.payload)
 ```
 
-当前由 C++ 正式 manifest 生成的命名方法包括：
+只需确认连接时，在 `with` 内调用 `ue.probe()`。`connection_state` 表示客户端本地状态。查用法时从 `result.payload["commands"]` 原样选名，保留点号和下划线。`execute` 使用完整指令名，例如 `query.command.search`，参数键为 `intent`。误传方法名时，唯一匹配的诊断只提供建议，不会代为执行。
+
+下列命名方法由 C++ 正式 manifest 生成。
 
 ```python
 ue.query.command_search(intent)
@@ -225,7 +279,7 @@ ue.editor.open_assets()
 ue.asset.find(at={"folder": "/Game/Media"}, want="addable", text="File Media", template=True)
 
 ue.reference.origin_resolve(
-    input={"target": {"source": "ue_object", "asset_path": object_path}},
+    input={"target": {"source": "ue_object", "full_name": object_path}},
 )
 
 ue.project.summary()
@@ -389,7 +443,7 @@ SDK 的 `Error.diagnostic` 同样保存结构化公开事实，CLI 和项目 run
 SoundCue、MetaSound、UMG 的已声明部分目录能力继续可用，成功 payload 的 `diagnostics` warning 说明范围。
 创建候选返回原名并保留内部独立身份，实际歧义返回短 `choose` 字段供 `select` 重试，不从拼接名称重建身份。
 同名不同模块、目录、函数库或原生配置保留可读区别；来源 breadcrumb 由服务端投影，只在必要时作为
-一项或两项选择字段返回。模型原样回填 `choose`，无需填写 class/asset 路径、机器身份或菜单序号。
+一项或两项选择字段返回。查询用 `select`，草稿的候选对象用 `candidate.select`，只取一项完整选择。蓝图创建节点可由实际连线及默认值的输入名唯一排除同名候选时，直接提交即可。
 MetaSound 创建选择与原生 Builder 一致：同 class 的主版本选择其当前最高次版本，旧次版本不列为独立可创建选项。
 已有有效静态或动画 SparseVolumeTexture 可用同一 workspace 流程编辑设置：在实际导出的
 `properties.hjson` 中修改 `AddressX/Y/Z` 的原生 `TextureAddress` 值，以及
@@ -686,7 +740,7 @@ ueagentinterfacecmd exec asset.registry_record `
 
 ```powershell
 ueagentinterfacecmd connection show
-ueagentinterfacecmd --project D:/Projects/MyProject exec editor.session
+ueagentinterfacecmd --project D:/Projects/MyProject exec editor.open_assets
 ueagentinterfacecmd --connection connection.toml connection probe
 ueagentinterfacecmd exec query.command.usage --params-json '{"commands":["editor.session"]}'
 ```

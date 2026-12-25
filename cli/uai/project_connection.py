@@ -68,7 +68,23 @@ def _read_ini_value(path: Path, key: str, source_file: str) -> str:
     return value
 
 
-def read_runtime_settings(project_root: Path) -> tuple[int, str]:
+def runtime_user_root(project_root: Path) -> Path:
+    """Mirror an explicit -UserDir only for its matching project. Never guess between editors."""
+    project = project_root.resolve()
+    scope = os.environ.get("UAI_EDITOR_PROJECT_ROOT")
+    user_dir = os.environ.get("UAI_EDITOR_USER_DIR")
+    if scope and user_dir and Path(scope).is_absolute() and Path(scope).resolve() == project:
+        path = Path(user_dir)
+        if not path.is_absolute():
+            raise _RuntimeSettingsError(code="uai_runner_user_dir_invalid",
+                                        message="Use an absolute UE editor user directory.",
+                                        diagnostic={"stage": "connection_config", "property_path": "UAI_EDITOR_USER_DIR"})
+        return path.resolve()
+    return project
+
+
+def read_runtime_port(project_root: Path) -> int:
+    """The port exists before first launch. The editor generates the token later."""
     root = project_root.resolve()
     source_file = "Config/DefaultUeAgentInterface.ini"
     port_text = _read_ini_value(root / source_file, "Port", source_file)
@@ -80,6 +96,12 @@ def read_runtime_settings(project_root: Path) -> tuple[int, str]:
         raise _RuntimeSettingsError(code="uai_runner_port_invalid", message="The configured port is not an integer.", diagnostic=port_diagnostic) from exc
     if not 1 <= port <= 65535:
         raise _RuntimeSettingsError(code="uai_runner_port_invalid", message="The configured port is outside the valid range.", diagnostic=port_diagnostic)
+    return port
+
+
+def read_runtime_settings(project_root: Path) -> tuple[int, str]:
+    port = read_runtime_port(project_root)
+    root = runtime_user_root(project_root)
     platform = {"win32": "WindowsEditor", "darwin": "MacEditor"}.get(sys.platform, "LinuxEditor")
     token_source = f"Saved/Config/{platform}/UeAgentInterface.ini"
     token = _read_ini_value(root / token_source, "AuthToken", token_source)
@@ -136,7 +158,7 @@ def temporary_connection(
 def connect_project(
     project: str | Path | None = None, *, io_timeout_seconds: float = 120.0,
 ) -> Iterator[Client]:
-    """Connect to a local project without exposing its credentials to callers."""
+    """Use ``with uai.connect_project() as client:`` to obtain the scoped client."""
     root = find_project(project)
     with ExitStack() as stack:
         try:

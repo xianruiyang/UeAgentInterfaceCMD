@@ -48,7 +48,7 @@ with uai.connect_project() as client:
     origin = client.reference.origin_resolve(
         input={"target": {
             "source": "ue_object",
-            "asset_path": "/Game/UAI/Reference/BP_Reference.BP_Reference",
+            "full_name": "/Game/UAI/Reference/BP_Reference.BP_Reference",
         }},
     )
     relations = client.asset.relations(

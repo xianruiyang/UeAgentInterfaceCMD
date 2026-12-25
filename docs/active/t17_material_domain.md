@@ -73,10 +73,16 @@ metadata and `value`; copy needed descriptors into a new node's inline
 the same editable-field policy as export. They do not describe dynamic pins or
 function-specific interfaces. Omit `describe` for the concise name-list search with shared `scope`;
 existing nodes still use their actual exported properties.
-Custom expression inputs belong to the graph interface: edit
-`nodes.<alias>.custom_inputs`, or connect to `<CustomAlias>.<InputName>` to create
-that input before connecting. The reflection `Inputs` member is managed and is
-not a creation property descriptor.
+Declare and wire Custom inputs together in `graph.hjson`. For instance,
+set `custom_inputs: ["UV"]` and `inputs: {UV: {from: {node: "Source", pin: "Out"}}}`
+on the Custom node, substituting the actual source alias and exported output pin.
+The graph owns the reflected `Inputs` member. A connection can also introduce a
+named Custom input. Inspect `warnings` on a check. It can report shader errors
+already known to UE. After saving, inspect the commit's `result.compile_status`.
+For a pending material, read `content_graph.diagnostics` and check the current
+material resource's `compile_status` under `coverage.sources`. Coverage alone
+cannot establish successful compilation. On UE 5.9, `result.editor_preview`
+reports whether an open graph was refreshed. Unapplied native edits are retained.
 The same [selected candidate property contract](candidate_properties.md) is used
 by the other native-default consumers.
 

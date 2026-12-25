@@ -75,7 +75,8 @@ class ServerCommandError(Error):
                 # and all collected errors visible when callers use raise_for_error.
                 message = json.dumps(diagnostic, ensure_ascii=False, separators=(",", ":"))
             recovery = error.get("recovery_action")
-            if isinstance(recovery, str) and recovery:
+            if (isinstance(recovery, str) and recovery
+                    and (not isinstance(diagnostic, dict) or diagnostic.get("recovery_action") != recovery)):
                 message += "; recovery: " + recovery
         else:
             code = "server_command_failed"

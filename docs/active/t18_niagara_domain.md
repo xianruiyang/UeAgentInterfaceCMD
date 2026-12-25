@@ -2,6 +2,22 @@
 
 Use the folder candidate to open a new Niagara System or Emitter draft, or open a saved asset by package. Commit edited business files through `asset.apply`. To duplicate an existing template with native compile and settle, use `niagara.asset.duplicate`.
 
+## Editing effect.hjson with asset.open
+
+Use the draft file and keys returned by `client.asset.open` and
+`client.asset.find`. In a System's `emitters` map, give a new instance a
+unique key and a row such as `{source: "/Game/FX/NE_Sparks", enabled: true}`.
+Apply the change, reopen the System and use the returned stage names.
+An entry in a stage's `modules` map takes a `script` asset path and optional
+`index`. Query `want="rules"` at its `inputs` collection after applying.
+Keep dotted stage names and module input names as single key segments.
+For a deliberate removal, mark the entry with `$delete: true`.
+
+The sections below describe the separate content graph workspace and inline
+carriers. Fields such as `source_asset_path` and `module_index` belong to
+those carriers. Use `source` and `index` in `effect.hjson` and supply the resolved
+asset path for `script`. Keep menu labels for the candidate query.
+
 ## Existing workspace carrier and domain mechanics
 
 `niagara-domain-provider` is the sole `content_graph.*` domain provider for

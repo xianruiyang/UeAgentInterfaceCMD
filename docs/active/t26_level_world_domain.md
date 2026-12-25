@@ -13,8 +13,20 @@ client.asset.apply(drafts=[draft], mode="check").raise_for_error()
 # With the target map current, inspect the proposed placement when needed.
 context = client.world.scene_context(input={"workspace_root": draft, "surface_overlap": "exists"})
 context.raise_for_error()
+overlap = context.payload["analysis"]["surface_overlap"]
 client.asset.apply(drafts=[draft]).raise_for_error()
 ```
+
+For a blank map or a switch to a saved map, issue the finite `world_context`
+session and open the target with the same client. The SDK waits at the first
+dependent call and returns the original transition error if it failed. A
+standalone `exec editor.session` finishes these two policies before exit.
+Use the returned handle explicitly for a standalone SDK transition. Persistent
+sessions such as partition loading still retain their handles.
+
+The SDK returns the completed scene query in `world.scene_context`. Use
+`client.execute_exact("world.scene_context", params)` for explicit observation
+or cancellation of a deferred query.
 
 Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](../../../Plugins/UeAgentInterface/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
 
@@ -45,8 +57,6 @@ returned `object_ref` ending in `#instance:N`).
 
 ```python
 result = client.world.scene_context(input={"volume_ref": solid_actor_ref, "limit": 40})
-if result.operation:
-    result = result.operation.finish_result()
 result.raise_for_error()
 analysis = result.payload["analysis"]
 ```
@@ -249,8 +259,18 @@ properties and must not be copied into Level workspace structures.
 For edited actors owning active editor PCG components, persistent Level import
 settles the native input refresh before saving. PCG-managed meshes and its
 non-user-managed World service Actor are excluded from editable source; inspect
-the generated result through `geometry_components`. REQ30 verifies this lifecycle
-with synchronous Static Mesh Spawner loading, not arbitrary asynchronous PCG graphs.
+the generated result through `geometry_components`. The Level draft flow closes
+its own transaction before waiting for PCG. This has worked with synchronous
+loading and with the default spawner settings on a built-in engine mesh.
+Graphs waiting for another editor callback may still time out. On timeout
+inspect the reported refresh, generation, cleanup and transaction state, then
+check the map and dirty resources before deciding whether a retry is needed.
+
+Creating an Actor by volume class initializes a missing brush with the editor's
+native box-volume builder before the authored transform is finalized. This includes
+`NavMeshBoundsVolume`. Existing shapes, clones and placement-factory geometry
+are preserved. Resizing an old volume with no brush cannot create geometry.
+Recreate that empty volume or restore its brush before building navigation.
 
 After all Actor/Component input updates, Level imports publish the final bounds of
 new or resized NavMeshBoundsVolume actors, process the world's pending native
@@ -261,6 +281,9 @@ identity or require regeneration of an intermediate navigation state. Unchanged
 bounds are not resubmitted for unrelated edits. The import retains the configured
 navigation update policy and does not force a full navigation rebuild. This boundary
 applies to directory and inline imports, including caller-controlled map saves.
+The navigation `world_build` result reports native build completion. It does
+not certify walkable coverage. A zero-radius volume warning in Map Check or
+an unmoving agent in PIE still requires inspection of bounds and walkable surfaces.
 
 Use `client.content_graph.diagnostics(...)` for explicit read-only diagnostics;
 `ueagentinterfacecmd` exposes the same command-search, command-usage and execution surface.
@@ -269,8 +292,23 @@ or another Level-specific HJSON ingress.
 
 ## Actor creation and component scope
 
-To add a Level Actor, call `client.world.actor_candidates(target=target, query=...)`
-with the saved World target and use a supported result. `category` is optional
+For a draft addition, query the target level's `actors` collection by class.
+Use a file listed in its `actor_files`, including on a blank map.
+
+```python
+at = {"root": opened.payload["draft"], "file": actor_file, "key": ["actors"]}
+page = client.asset.find(at=at, want="addable", text=class_name, template=True).raise_for_error().payload
+[item] = page["items"]  # unique match with an entry
+shard = client.draft(opened, item)
+shard.value.update(item["entry"])
+shard.save()
+```
+
+The entry contains the native or generated class path. For multiple matches,
+select by the returned full class name. Query the native placement menu only
+when its display names or factories matter. Call `client.world.actor_candidates(target=target, query=...)`
+with a saved map package (`/Game/Maps/L`) or its matching object path
+(`/Game/Maps/L.L`). Both resolve to the same World scope. `category` is optional
 placement context. Blueprint SCS queries use `asset.find` at the Blueprint component parent.
 For a placed Level Actor use `client.world.component_candidates(target=actor_object_ref, ...)`,
 where the exact `object_ref` comes from the `items` section of `content_graph.compound`. Its Actor-owned
@@ -278,8 +316,12 @@ where the exact `object_ref` comes from the `items` section of `content_graph.co
 workspace import. For independent scene parts, place separate Actors; component
 support does not require or justify a whole-scene Blueprint/container.
 
-In the exported
-`actor_component_hierarchy` structure, the model-visible minimum edit is a
+In both full and `scene_editing` drafts the instance key and owning shard
+supply the default label and level. Specify placement fields as needed.
+Save the shard, apply the draft and use the current index
+again after reopening.
+
+In the separate `actor_component_hierarchy` semantic export the minimum edit is a
 keyed Actor item with a direct `name` or `id` field:
 
 ```hjson

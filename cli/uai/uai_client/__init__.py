@@ -1,14 +1,11 @@
-"""Single-command remote client boundary.
-
-Business workflows, local selectors, and hidden multi-command calls are not
-owned here.
-"""
+"""Public command projection. execute_exact keeps the single-command transport contract."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
 import logging
+from pathlib import PurePath
 import re
 import time
 from typing import Protocol, runtime_checkable
@@ -55,10 +52,12 @@ class _QueryProjection:
         self._generated = generated
 
     def command_search(self, intent):
+        """Return registered command IDs in payload['commands'] for command_usage."""
         params = {"intent": intent}
         return self._client.execute("query.command.search", params)
 
     def command_usage(self, commands):
+        """Accept the exact dotted ID or IDs returned by command_search."""
         if isinstance(commands, str):
             commands = [commands]
         return self._client.execute(
@@ -67,6 +66,37 @@ class _QueryProjection:
 
     def __getattr__(self, name):
         return getattr(self._generated, name)
+
+
+def _asset_locations(params):
+    def wire_path(value):
+        return value.as_posix() if isinstance(value, PurePath) else value
+
+    def address(value, *, selected=False):
+        if isinstance(value, Result):
+            value = value.raise_for_error().payload
+        if not isinstance(value, Mapping):
+            return wire_path(value)
+        if "root" in value or "folder" in value:
+            return {k: wire_path(v) if k in ("root", "file", "folder") else v for k, v in value.items()}
+        if "draft" in value and "file" in value:
+            # An open reply without a selection denotes the entire workspace.
+            # Preserve explicit selections, including [] for the file itself.
+            # Submitting the same reply still applies the draft as a whole.
+            if selected and "key" in value:
+                return {"root": wire_path(value["draft"]), "file": wire_path(value["file"]), "key": value["key"]}
+            return wire_path(value["draft"])
+        for label in ("at", "into"):
+            location = value.get(label)
+            if isinstance(location, Mapping) and "root" in location:
+                return address(location)
+        return value
+
+    if "at" in params:
+        return {**params, "at": address(params["at"], selected=True)}
+    if isinstance(params.get("drafts"), list):
+        return {**params, "drafts": [address(value) for value in params["drafts"]]}
+    return params
 
 
 class Client(GeneratedClientBindingsMixin):
@@ -147,6 +177,19 @@ class Client(GeneratedClientBindingsMixin):
                 diagnostic=diagnostic,
             ) from None
 
+    def draft_file(self, opened, member=None):
+        """Return the editable Path for an open result, optionally scoped by a hit or template."""
+        from ..local_paths import draft_path
+
+        return draft_path(self, opened, member)
+
+    def draft(self, opened, member=None):
+        """Read one local HJSON selection. Its save() edits the file only."""
+        from ..draft import DraftDocument
+        from ..local_paths import draft_location
+
+        return DraftDocument(*draft_location(self, opened, member))
+
     def execute(self, command_id, params):
         if self._state != "open":
             raise UsageError(
@@ -160,13 +203,36 @@ class Client(GeneratedClientBindingsMixin):
             )
         binding = self._binding_catalog.find(command_id)
         if binding is None or binding.status not in {"active", "dormant"}:
+            # Keep dispatch exact. An SDK name can map to several commands.
+            matches = [
+                row for row in self._binding_catalog.bindings
+                if row.status == "active" and command_id in (
+                    row.method, f"{row.namespace}.{row.method}", row.command_id.replace(".", "_")
+                )
+            ]
+            if len(matches) == 1:
+                match = matches[0]
+                args = ", ".join(f"{p.name}={p.name}" for p in match.parameters if p.required)
+                hint = f"Use the exact ID '{match.command_id}' or client.{match.namespace}.{match.method}({args})."
+            else:
+                hint = "Look up the exact ID with client.query.command_search(intent)."
             raise UsageError(
                 code="command_binding_unknown",
-                message=f"command binding is unknown: {command_id}",
+                message=f"command binding is unknown: {command_id}. {hint}",
             )
+        # Normalize SDK replies and selections to the existing wire locations.
+        if isinstance(params, Mapping) and binding.command_id in {"asset.open", "asset.find", "asset.apply"}:
+            params = _asset_locations(params)
+        if isinstance(params, Mapping):
+            failure = self.operation._before_command(binding.command_id, params)
+            if failure is not None:
+                return failure
         result = self.execute_exact(binding.command_id, params)
-        if binding.command_id == "asset.apply" and result.operation is not None:
-            return result.operation._finish_result(first_status=result, poll_from_start=True)
+        if result.operation is not None:
+            if binding.command_id == "editor.session" and result.ok:
+                self.operation._track_world_transition(params, result.operation)
+            elif binding.command_id in {"asset.apply", "world.scene_context"}:
+                return result.operation._finish_result(first_status=result, poll_from_start=True)
         return result
 
     def execute_exact(self, command_id, params):

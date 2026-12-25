@@ -466,12 +466,69 @@ class OperationHandle:
 class OperationNamespace:
     """Model-facing operation namespace with typed continuation custody."""
 
-    __slots__ = ("_client", "_generated", "_requested_name")
+    __slots__ = ("_client", "_generated", "_requested_name", "_world_transition")
 
     def __init__(self, client: Any, generated: Any) -> None:
         self._client = client
         self._generated = generated
         self._requested_name = ContextVar("uai_operation_recovery_name", default=None)
+        self._world_transition: tuple[str, OperationHandle] | None = None
+
+    def _track_world_transition(self, params, handle):
+        # Only these policies finish after activation. A partition loader,
+        # preview or PIE session must remain under the caller's control.
+        if (params.get("family_id") == "world_context" and params.get("policy_id") in (
+                "policy:world-context:create-blank/v1", "policy:world-context:set-current/v1")):
+            self._world_transition = (params["subject_ref"].removeprefix("world:"), handle)
+
+    def _before_command(self, command_id, params):
+        if self._world_transition is None:
+            return None
+        package, handle = self._world_transition
+        if handle.released:
+            self._world_transition = None
+            return None
+        if command_id in ("asset.open", "asset.find"):
+            target = params.get("at")
+            if isinstance(target, Mapping):
+                target = target.get("root")
+            if not isinstance(target, str) or target.partition(".")[0].casefold() != package.casefold():
+                return None
+        elif command_id.startswith("world."):
+            target = params.get("target")
+            if isinstance(target, str) and target.startswith("/") and target.partition(".")[0].casefold() != package.casefold():
+                return None
+        elif not (command_id.startswith("viewport.") or
+                  (command_id == "editor.session" and params.get("family_id") in ("world_context", "runtime_preview"))):
+            return None
+        result = self._finish_world_transition()
+        return result if result is not None and not result.ok else None
+
+    def _finish_world_transition(self):
+        """Consume this client's map change once, never resume unrelated saved work."""
+        from .result import Result
+
+        if self._world_transition is None:
+            return None
+        package, handle = self._world_transition
+        receipt = handle.finish()
+        if handle.released:
+            self._world_transition = None
+        if not receipt.ok:
+            return receipt
+        # Receipt transport success and the native map operation are distinct.
+        state = receipt._machine_payload
+        if (state.get("lifecycle_status") == "native_exited_success" and
+                state.get("cleanup_complete") is True and not state.get("error_code") and handle.released):
+            return receipt
+        code = state.get("error_code") or state.get("lifecycle_status") or "world_transition_pending"
+        error = {"code": code, "retry_safe": False, "diagnostic": state.get("diagnostic") or {
+            "code": code, "target": package, "message": "The requested map transition did not complete."}}
+        if not handle.released and handle.recovery_name:
+            error["recovery_action"] = f"client.operation.recover({handle.recovery_name!r})"
+        return Result._from_owned_response(
+            {**receipt._machine_response, "ok": False, "error": error}, long_running=True,
+            operation=handle, artifacts=receipt.artifacts, durable_journals=receipt.durable_journals)
 
     @contextmanager
     def named(self, name):
@@ -557,6 +614,12 @@ class OperationNamespace:
     def recover(self, name: str) -> OperationHandle:
         """Recover the original operation, including a lost initial response."""
         handle, _ = self._recover(name)
+        # Manual recovery can replace a pending map handle in this client.
+        # Follow the recovered generation, without adopting other clients' work.
+        if self._world_transition is not None:
+            package, previous = self._world_transition
+            if previous._operation_ref == handle._operation_ref:
+                self._world_transition = (package, handle)
         return handle
 
     def _recover(self, name: str, *, allow_durable=False):
@@ -631,7 +694,10 @@ class OperationNamespace:
                          diagnostic=diagnostic)
 
     def pending(self):
-        """List readable local recovery names, including requests with no reply."""
+        """List local operation records, including requests with no reply.
+
+        Select the intended record and pass its record["name"] to recover().
+        """
         directory = _recovery_path(self._client, "unused").parent
         entries = []
         for path in sorted(directory.glob("*.json")):

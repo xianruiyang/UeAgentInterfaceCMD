@@ -5607,7 +5607,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="asset.apply",
-            binding_hash="sha256:9446a40e9d679878ec0d165a236835f311e758590af5560ab7ca8b284d1ffdde",
+            binding_hash="sha256:e1b589e38df9bff7e8a508e3212cb2bf94977877a266434d04d0db03bfbd22ef",
             namespace="asset",
             method="apply",
             parameters=(
@@ -5830,7 +5830,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="asset.find",
-            binding_hash="sha256:110c4f7ff9aa051bcd09f5f87d80901cd23253806eb805f0cfa8946e984316f5",
+            binding_hash="sha256:6dccf2925695bf5d74b54641ba6c50dd416f3d926d9987f1c86e06faab34e7bc",
             namespace="asset",
             method="find",
             parameters=(
@@ -8349,7 +8349,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     request_schema_json='{"additionalProperties":false,"properties":{"family_id":{"const":"world_context","type":"string"},"parameters":{"additionalProperties":false,"properties":{"create_world_partition":{"default":false,"type":"boolean"},"overwrite_policy":{"default":"fail","enum":["fail","reuse","replace"],"type":"string"},"save_existing_map":{"default":true,"type":"boolean"}},"type":"object"},"policy_id":{"const":"policy:world-context:create-blank/v1","type":"string"},"subject_ref":{"minLength":12,"pattern":"^world:/Game/.+","type":"string"}},"required":["family_id","subject_ref","policy_id","parameters"],"type":"object"}',
                     summary='Use an exact world:/Game/... destination package. fail rejects an existing map, reuse activates it, and replace creates and saves a new blank map at that path. save_existing_map defaults true; create_world_partition affects newly created maps.',
                     parameter_guidance='Use an exact world:/Game/... destination package. fail rejects an existing map, reuse activates it, and replace creates and saves a new blank map at that path. save_existing_map defaults true; create_world_partition affects newly created maps.',
-                    result_guidance='Finish the operation and inspect its receipt, then read the current world and dirty resources. The saved map remains after release; reuse does not recreate it.',
+                    result_guidance='Finite map operation. Open the target with the same SDK client to await completion, or call result.operation.finish() alone. CLI exec returns the receipt. Raw accepted only confirms registration.',
                     minimum_example="client.editor.session(family_id='world_context', subject_ref='world:/Game/Maps/L_New', policy_id='policy:world-context:create-blank/v1', parameters={'overwrite_policy': 'fail', 'save_existing_map': True})",
                 ),
                 CommandVariantBinding(
@@ -8381,7 +8381,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     request_schema_json='{"additionalProperties":false,"properties":{"family_id":{"const":"world_context","type":"string"},"parameters":{"additionalProperties":false,"properties":{"save_existing_map":{"type":"boolean"}},"type":"object"},"policy_id":{"const":"policy:world-context:set-current/v1","type":"string"},"subject_ref":{"minLength":12,"pattern":"^world:/Game/.+","type":"string"}},"required":["family_id","subject_ref","policy_id","parameters"],"type":"object"}',
                     summary='Open or switch the Editor to one existing target map; this variant does not create a map asset.',
                     parameter_guidance='Pass the existing target as subject_ref and optionally save_existing_map; no create or factory parameters are accepted.',
-                    result_guidance='accepted means operation registration only. Preserve the original operation_ref and call operation.resume with the latest generation until typed latest_signal reports phase entered/ready; only then is the session usable. After the task, call operation.cancel, operation.resume to a safe boundary until terminal, read operation.receipt, then operation.release.',
+                    result_guidance='Finite map operation. Open the target with the same SDK client to await completion, or call result.operation.finish() alone. CLI exec returns the receipt. Raw accepted only confirms registration.',
                     minimum_example="client.editor.session(family_id='world_context', subject_ref='world:/Game/UAI/Experiments/Foundation/R001/Work/Maps/L_Main', policy_id='policy:world-context:set-current/v1', parameters={'save_existing_map': True})",
                 ),
             ),
@@ -14358,7 +14358,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="world.actor.candidates",
-            binding_hash="sha256:eb3c5db010ace1dbb8f2de130d6c392849677dc21481c048976e268c76a18338",
+            binding_hash="sha256:1374505111580ae1f284c00498ccf4eea51551ef27b3eefb586b281ad17c94f0",
             namespace="world",
             method="actor_candidates",
             parameters=(

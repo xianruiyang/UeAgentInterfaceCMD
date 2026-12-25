@@ -56,6 +56,12 @@ operator uses `operation_name`, while a collection function can use `function_na
 Pin promotion determines the operator's concrete function; its registered
 representative function is not a selection value.
 
+For HJSON creation, declare the actual inputs and connections with the node.
+A unique match to native input pins can resolve a same-name call or operator
+without an extra query. If there is still a choice, put one returned object
+in `candidate.select`. The draft accepts the same object in `candidate.choose`
+or row `choose` and rejects conflicting selections.
+
 Input-node ambiguities use native binding names: `input_key` for a key or hardware
 axis, `input_action` for a legacy Action mapping, and `input_axis` for an Axis
 mapping. For example, querying `W` can return `Input Key`; copy the returned
