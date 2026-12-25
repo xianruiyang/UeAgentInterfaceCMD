@@ -1,10 +1,7 @@
-# build 目录说明
+**English** · [简体中文](README.zh-CN.md)
 
-本目录用于说明打包相关信息，不存放实际运行时产物。
+# Optional standalone CLI build
 
-实际打包产物输出到：
+The [standard SDK installation](../README.md) already provides `ueagentinterfacecmd`. Use `.\tools\build.ps1` from the repository root only when you need a standalone Windows executable.
 
-- `dist/ueagentinterfacecmd.exe`
-
-默认发现当前 UE 项目，也可用 `--project <目录或.uproject>` 或 `--connection <connection.toml>` 显式选择。
-连接共用公开 SDK 实现，不随可执行文件附带第二套默认配置。
+The script uses the active Python environment, installs PyInstaller if missing and writes `dist/ueagentinterfacecmd.exe`. Run it in a dedicated build environment. The executable discovers the project at run time and accepts `--project` or `--connection`. [CLI usage](../cli/README.md)
