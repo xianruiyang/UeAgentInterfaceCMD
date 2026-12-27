@@ -23,7 +23,7 @@ internal HJSON operation kinds, not separate public SDK commands.
 
 Selector properties use native text values such as `"$Position"`, `"@Last"`
 and `"@Source"`, including within arrays and nested properties. Keep the exported
-type and edit its value; see the [PCG property contract](../../../Plugins/UeAgentInterface/docs/active/t52_pcg_command_migration.md).
+type and edit its value; see the [PCG property contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t52_pcg_command_migration.md).
 
 To edit PCGDataAsset content, export an ordinary workspace and edit its
 `data` value (`source`, `sets`, and point `settings`), then import and independently
@@ -58,7 +58,7 @@ client.pcg.data_asset_create_from_level(
 After creation, ordinary asset operations and workspace export address the
 result by its object path, `/Game/PCG/Points.Points`.
 
-PCG components are edited in the Level workspace. Their `pcg` state exposes
+PCG components are edited in the Level workspace. A component rule supplies a class-default template. Read actual values from `actors.<key>.components.<key>.state.pcg`, bind `graph.path` to the graph object path. This state exposes
 `graph`, the shared `parameters` property bag, and an `overrides` array of
 parameter names. Enable a name to use the local parameter value; remove it to
 restore inheritance. Edit `GenerationTrigger` in the same component's ordinary
@@ -77,7 +77,7 @@ This finite native operation generates unchanged inputs too, reports this task's
 after release. Cancellation stops only its own task and does not roll back
 partial effects. Save affected map/resources separately through the public Editor
 save entry. Recovery uses the common Operation handle. See
-[explicit Editor generation](../../../Plugins/UeAgentInterface/docs/active/t52_pcg_command_migration.md#explicit-editor-generation)
+[explicit Editor generation](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t52_pcg_command_migration.md#explicit-editor-generation)
 for scope and lifecycle.
 
 Cleanup deliberately leaves the component ungenerated; ordinary Level imports
@@ -93,7 +93,7 @@ Use `input={"max_points_per_data": 0}` for counts only, or explicit readable
 `actor`/`component` selectors. An empty graph output does not prove that no mesh
 was generated. The component statuses, point-local bounds, native coordinates,
 partition scope and result shape are defined by the
-[PCG command owner](../../../Plugins/UeAgentInterface/docs/active/t52_pcg_command_migration.md#current-native-generation-observations).
+[PCG command owner](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t52_pcg_command_migration.md#current-native-generation-observations).
 
 Persistent writes require native generate/settle where declared, terminal
 projection, and independent persisted readback after reload. Explicit generation
@@ -107,5 +107,5 @@ It saves/deletes the affected native packages through the common durable runner;
 failure recovery uses a memory package checkpoint and restores the original disk
 versions and dirty flags. Check `terminal_state` and diagnostics: an unconfirmed
 restore remains `state_unknown`. See the plugin contract's
-[persistent cleanup](../../../Plugins/UeAgentInterface/docs/active/t52_pcg_command_migration.md#persistent-cleanup)
+[persistent cleanup](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t52_pcg_command_migration.md#persistent-cleanup)
 for the exact scope.

@@ -13,6 +13,19 @@ from .external_source import ProjectFileHandle
 from .local_paths import find_project_root
 
 
+def _capture_fields(group):
+    """Project the same derived fields into the PIE receipt and its console view."""
+    fields = {"overview_index": (group.get("overview") or {}).get("artifact_index"),
+              "gap_count": len(group.get("gaps") or [])}
+    frames = group.get("frames") or []
+    if frames and all(f.get("status") == "succeeded" for f in frames):
+        fields["first_frame_index"] = frames[0].get("artifact_index")
+        size = [frames[0].get("width"), frames[0].get("height")]
+        if all(size) and all([f.get("width"), f.get("height")] == size for f in frames):
+            fields["size"] = size
+    return fields
+
+
 def _materialize_failure(exc: OSError, *, phase: str, destination: PurePosixPath) -> UsageError:
     facts: dict[str, object] = {
         "phase": phase, "property_path": "destination", "target": str(destination),

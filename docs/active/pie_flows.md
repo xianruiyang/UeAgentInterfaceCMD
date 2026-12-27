@@ -54,7 +54,7 @@ gameplay next advances; clearing injection state does not invent a game tick.
 
 Normal pause retains held keys/axes; explicitly release them in a subsequent
 flow or close the session. Write waits in milliseconds (`duration_ms`). A wait
-starts when it actually executes and completes after that much game time;
+starts when it actually executes. Without a condition it lasts that much game time,
 implicit following operations run after completion. Late dispatch never consumes
 a later wait in advance. Optional `at_seconds` is an absolute game-time schedule
 from this flow's start, so operations can run during a wait; equal eligible times
@@ -103,10 +103,39 @@ the same source, view, and scene state; different capture sources are not a
 controlled color comparison.
 Collections report `frame_count`, `missed_frames`, `failed_frames`, and `gaps`.
 Frames carry `sample_index`, `scheduled_seconds`, and actual `game_seconds`.
+The SDK derives `overview_index` and `gap_count` for each collection. Successful
+frame sets include `first_frame_index` and a common `size` as [width, height]
+when all observed frames have the same dimensions. Check gaps and status separately.
 Late sampling skips missed slots on the original interval timeline and reports
 them; it never creates duplicate images to fill time. A collection with gaps is
 `partial`, even when the flow's operations themselves succeeded. A stopped
 collection does not promise coverage beyond its requested end.
+
+Use `uai.brief(result)` for the execution outcome, reads, collection overview indices,
+misses and failures. Use `uai.video.encode(result, "tmp/take.mp4", collection="take")`
+to review a completed run directly. Omit the name with one collection. This silent
+path reads the existing images at observed game times, preserves time gaps and
+reports the collection status and missed/failed counts. At least two distinct
+observed times are required. Inspect `result.payload` for individual gaps,
+operation times or incomplete results.
+
+For static comparisons, `uai.video.encode(result, "tmp/check.png")` packs all
+successful individual PIE frames into PNG pages, in collection and frame order.
+Read `pages` left to right, top to bottom (at most 12 frames each). `collections`
+lists names and counts, and `issues` retains gaps, failures and partial states.
+For multiple runs, use `uai.video.encode([first, second], "tmp/check.png")`.
+Frames remain in receipt order. Each count in `collections_per_receipt` indexes
+the corresponding slice of `collections`. Issues include a zero-based
+`receipt_index`. Optional `collection=` selects a named group in each run.
+The SDK resolves frames in their own receipt and uses FFmpeg locally without
+requesting another capture. It keeps aspect ratios and never overwrites a file.
+For text and edge detail across states, reuse the same result with
+`uai.video.encode(result, "tmp/detail.png", crop=(left, top, width, height))`.
+Coordinates are in the original frame's top-left pixel space. The rectangle
+must fit every selected frame. Pages show the original RGB pixels without
+rescaling and fit fewer cells if needed. An oversized cell occupies its own
+page. Keep the individual artifact indices for full-frame checks. Review motion
+in MP4.
 
 Capture submission, GPU readback and image publication are separate phases.
 The world pauses at flow end while already submitted frames finish publishing;
@@ -119,7 +148,43 @@ repeated images. `game_seconds` records the submitted world state; per-frame
 submission-to-pixel-consumption latency (including ticker/terminal snapshot work,
 not isolated GPU time), and `processing_seconds` measures background publication.
 
-Property operations are optional. Copy a `ref` from Current HJSON:
+Property operations are optional. While paused, use
+`session.refs("alias substring", "PropertyA", "PropertyB")` for exact top-level refs
+in Current HJSON, keyed by alias then property. Matching is case-insensitive.
+Use `player.pawn` or `player.controller` to follow a published player reference.
+Append `.root_component` to that selector or an actor alias fragment to select
+the actual root. For example, `session.refs("player.pawn.root_component", "RelativeLocation")`
+tracks the possessed pawn's root even if several actors own components of the same class.
+An attached root's relative transform is in its parent's frame. No matching
+relationship returns no candidates. Requery after possession changes.
+Omit property names to inspect all top-level fields on matched objects. Resolve
+ambiguous instances before use. For repeated reads, put
+`*session.sample(ref1, ref2, count=4, interval_ms=80)` in the step list. This
+expands to property reads separated by three waits, with no initial or trailing
+wait. Ordinary flow limits apply. A single sample needs no interval.
+`uai.brief(result)` groups consecutive successful scalar reads into rows of
+game time, first operation number, then one value per consecutive operation.
+The original result retains every typed sample and its timestamp.
+
+For a transition with uncertain timing, put `until` on that same wait. Use the
+published property reference. Select a scalar component of a struct with its
+reflected field name, for example `x = dict(location_ref, path=[{"field":"X"}])`.
+
+```python
+{"type":"wait", "duration_ms":1500, "until":{"ref":x, "op":"changed", "value":30}}
+```
+
+Sample on dispatch and on game ticks. Continue on the first match or at the
+duration limit. A result with `type=wait` reports `matched`, `actual` and
+`game_seconds`; check `matched` even on a successful flow. A missed condition
+does not skip any subsequent step (including input releases). Absolute schedules
+are unchanged. Numeric comparisons are `lt/le/gt/ge/eq/ne`, booleans use `eq/ne`.
+`changed` returns `initial` and compares the absolute difference from dispatch
+against a positive numeric value, or any change for a number or boolean if omitted.
+Conditions sample game states and can miss transitions completed between ticks.
+Use the same property units and field names as for `property_get`.
+
+For deeper paths, copy a `ref` from Current HJSON:
 
 ```python
 result = session.run([
@@ -160,10 +225,15 @@ Computer input uses the same timeline:
 - `input_scroll`: one-shot vertical wheel `delta`, positive upwards.
 - `input_text`: Unicode `text` for the currently focused PIE text widget.
 
-Held buttons plus pointer movement form dragging. Physical key events and text
-are distinct. These routes do not move the OS cursor, change OS window focus,
-or read the system clipboard. Horizontal wheel, touch, XR and operating-system
-IME composition are not currently implemented routes.
+Held buttons plus pointer movement form dragging. A widget under the PIE viewport
+can request capture on press or double-click even when the Editor is in the
+background. Only the PIE virtual user receives that capture. For a button that
+clicks on release, check `root.input.has_pointer_capture` while held and verify
+the resulting UI change after release. Keyboard focus alone does not confirm a click.
+
+Physical key events and text are distinct. These routes do not move the OS cursor,
+change OS window focus, or read the system clipboard. Horizontal wheel, touch, XR
+and operating-system IME composition are not currently implemented routes.
 Current HJSON's `root.input` reports held input, focus/capture facts and pointer
 coordinates. Its `key_catalog_path` points to the separately stored UE key
 catalog for on-demand lookup; registered device keys do not imply that every
@@ -171,4 +241,4 @@ hardware-specific route has been implemented.
 
 Native operation details and capture-source parameters, including the exact
 `scene_camera.view_transform` vector encoding, remain in the
-[Plugin public contract](../../../Plugins/UeAgentInterface/docs/contracts/long_running_session_public_commands.md).
+[Plugin public contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/contracts/long_running_session_public_commands.md).

@@ -68,6 +68,34 @@ class _QueryProjection:
         return getattr(self._generated, name)
 
 
+def _editor_arguments(command_id, params):
+    if command_id in {"asset.open", "asset.find", "asset.apply"}:
+        return _asset_locations(params)
+    if command_id in {"viewport.state.read", "viewport.state.update", "viewport.state.restore"}:
+        context, target = params.get("context"), params.get("target")
+        if isinstance(context, Mapping) and isinstance(target, str) and target:
+            viewport = context.get("viewport")
+            if "viewport" not in context or viewport == {"viewport_ref": target}:
+                return {**params, "context": {**context, "viewport": target}}
+    if command_id.startswith("mesh.primitive.") and command_id.endswith(".create"):
+        # Accept the existing solid-modeling placement for UE world coordinates.
+        # Mixed frames, units or explicit conversions keep their full wire contract.
+        pose = params.get("placement")
+        if isinstance(pose, Mapping) and "translation_cm" in pose and pose.keys() <= {
+            "translation_cm", "rotation_quaternion_xyzw", "scale"
+        }:
+            return {**params, "placement": {
+                "semantic_frame_id": "ue.world", "write_frame_id": "ue.world",
+                "read_frame_id": "ue.world", "verify_frame_id": "ue.world",
+                "unit": "centimeter", "translation": pose["translation_cm"],
+                "rotation_quaternion_xyzw": pose.get("rotation_quaternion_xyzw", [0, 0, 0, 1]),
+                "scale": pose.get("scale", [1, 1, 1]),
+                "basis_evidence": "UE world translation_cm and XYZW quaternion in UE axes",
+                "conversion_chain": "identity",
+            }}
+    return params
+
+
 def _asset_locations(params):
     def wire_path(value):
         return value.as_posix() if isinstance(value, PurePath) else value
@@ -78,7 +106,15 @@ def _asset_locations(params):
         if not isinstance(value, Mapping):
             return wire_path(value)
         if "root" in value or "folder" in value:
-            return {k: wire_path(v) if k in ("root", "file", "folder") else v for k, v in value.items()}
+            result = {k: wire_path(v) if k in ("root", "file", "folder") else v for k, v in value.items()}
+            opened = result.get("root")
+            if isinstance(opened, Result):
+                opened = opened.raise_for_error().payload
+            if isinstance(opened, Mapping) and "draft" in opened and "file" in opened:
+                result["root"] = wire_path(opened["draft"])
+                if "key" in result and "file" not in result:
+                    result["file"] = wire_path(opened["file"])
+            return result
         if "draft" in value and "file" in value:
             # An open reply without a selection denotes the entire workspace.
             # Preserve explicit selections, including [] for the file itself.
@@ -177,18 +213,27 @@ class Client(GeneratedClientBindingsMixin):
                 diagnostic=diagnostic,
             ) from None
 
-    def draft_file(self, opened, member=None):
-        """Return the editable Path for an open result, optionally scoped by a hit or template."""
+    def work(self, directory=None):
+        """Reuse public results and draft templates across scripts. No request or implicit apply."""
+        from ..work import Work
+
+        return Work(self, directory)
+
+    def draft_file(self, opened, member=None, *, preview=None, target=None):
+        """Resolve a document, hit, template or indexed preview group to a local path."""
         from ..local_paths import draft_path
 
-        return draft_path(self, opened, member)
+        return draft_path(self, opened, member, preview=preview, target=target)
 
-    def draft(self, opened, member=None):
-        """Read one local HJSON selection. Its save() edits the file only."""
+    def draft(self, opened, member=None, *, preview=None, target=None):
+        """Read a local HJSON selection or preview group. save() edits the file only."""
         from ..draft import DraftDocument
         from ..local_paths import draft_location
 
-        return DraftDocument(*draft_location(self, opened, member))
+        return DraftDocument(*draft_location(self, opened, member, preview=preview, target=target),
+                             locate=lambda into: draft_location(self, opened, into),
+                             add_map=isinstance(member, dict) and isinstance(member.get("into"), dict)
+                             and isinstance(member.get("entry"), dict) and len(member["entry"]) == 1)
 
     def execute(self, command_id, params):
         if self._state != "open":
@@ -220,10 +265,8 @@ class Client(GeneratedClientBindingsMixin):
                 code="command_binding_unknown",
                 message=f"command binding is unknown: {command_id}. {hint}",
             )
-        # Normalize SDK replies and selections to the existing wire locations.
-        if isinstance(params, Mapping) and binding.command_id in {"asset.open", "asset.find", "asset.apply"}:
-            params = _asset_locations(params)
         if isinstance(params, Mapping):
+            params = _editor_arguments(binding.command_id, params)
             failure = self.operation._before_command(binding.command_id, params)
             if failure is not None:
                 return failure

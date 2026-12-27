@@ -38,7 +38,8 @@ catalog = client.viewport.instance_list(
     context={"world_type": "editor"},
     projection={"include_provenance": True},
 )
-viewport = "level:0"  # choose the readable viewport_ref returned by the catalog
+viewport = next(v["viewport_ref"] for v in catalog.raise_for_error().payload["instances"]
+                if v.get("capture_active"))  # same selection as capture-subject:viewport:active
 context = {"world_type": "editor", "viewport": viewport}
 before = client.viewport.state_read(
     viewport,
@@ -47,6 +48,9 @@ before = client.viewport.state_read(
     projection={"include_provenance": True},
 )
 ```
+
+For SDK state read, update and restore, `context={}` takes its viewport from
+the explicit target. An explicit viewport in the context is never retargeted.
 
 `before.payload` is the complete restoration snapshot: readable `viewport_ref`,
 nested `camera` and `interaction`, realtime preference/effective state, Game
@@ -102,7 +106,10 @@ client.viewport.state_update(
 
 Realtime readback distinguishes `realtime_configured` (preference), `realtime`
 (sustained effective state) and `realtime_override_reason`. Update/restore keeps
-native Editor overrides. A conflicting override returns partial/mismatch with
+native Editor overrides. Updates compare the requested realtime value to the effective state.
+Restore writes the saved preference and checks it separately from the snapshot's effective
+state. A background override already present when taking that snapshot is not itself a mismatch.
+An override that prevents the requested effective state returns partial/mismatch with
 `world_spatial_viewport_realtime_overridden`. The warning includes the active
 override reason and the field's `property_path`, `expected_value`, and
 `actual_value`; use these facts instead of retrying the write. Other viewport

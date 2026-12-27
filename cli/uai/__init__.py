@@ -14,6 +14,7 @@ from .errors import (
 from .connection import connect
 from .project_connection import connect_project
 from .result import Result
+from ._brief import brief
 from .operation import OperationHandle
 from .runtime_session import RuntimeSessionHandle
 from .pie import PieSession
@@ -28,7 +29,7 @@ from .command_metadata import describe_command
 from . import video
 
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
     "__version__",
@@ -38,6 +39,7 @@ __all__ = [
     "video",
     "Client",
     "Result",
+    "brief",
     "OperationHandle",
     "RuntimeSessionHandle",
     "PieSession",

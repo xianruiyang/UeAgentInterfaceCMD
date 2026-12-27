@@ -344,8 +344,7 @@ class CaptureCommands:
         self,
         subject_ref: str,
         *,
-        policy_id: str = ...,
-        parameters: dict[str, Any],
+        parameters: dict[str, Any] = ...,
     ) -> Any: ...
 
     def image_retention(

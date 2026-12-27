@@ -35,7 +35,7 @@ for its blue-gray base, or use three linear RGB channels in `[0,1]`. Optional
 editing an existing grid otherwise retains its material and fixed ruler origin.
 Colors are saved per component, without creating a material asset for each object.
 The public Level HJSON component defaults also permit later color changes.
-See the plugin's [material and persistence contract](../../../Plugins/UeAgentInterface/docs/active/t38_modeling_geometry_operation.md#bundled-metric-material).
+See the plugin's [material and persistence contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t38_modeling_geometry_operation.md#bundled-metric-material).
 
 The same namespace also exposes topology methods such as
 `client.mesh.topology_mirror(...)`. The generic form uses the same generated
@@ -217,6 +217,13 @@ crossing or standing surface with a world trace. `bake_solid` explicitly removes
 and its private operands from the specified actor in place. Its existing final mesh, pose, material
 and collision stay on the actor. The separate `create_static_mesh_asset` action saves a standalone
 StaticMesh while retaining the source actor and any editable recipe.
+
+The public SDK also accepts the same UE world placement as editable solids.
+Pass `placement={"translation_cm": [125, -50, 30]}`, with optional
+`rotation_quaternion_xyzw` and `scale`. Rotation and scale default to identity.
+Other frames and the exact CLI use the full form below. The verified primitive
+result provides `result.payload["actor_ref"]` for subsequent operations. The
+request's `target_ref` is a label and may differ from the created object name.
 
 ```python
 result = client.execute(

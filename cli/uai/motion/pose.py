@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from .._brief import _reported_payload
 from ..workspace import load_hjson
 
 
@@ -62,8 +63,12 @@ def finish(result, timeout=300):
     return result
 
 
+def _payload(result):
+    return _reported_payload(finish(result))
+
+
 def opened(client, path, **kwargs):
-    return Path(finish(client.asset.open(at=package(path), **kwargs)).payload["draft"])
+    return Path(_payload(client.asset.open(at=package(path), **kwargs))["draft"])
 
 
 def unit(v):
@@ -262,8 +267,8 @@ class Rig:
     def _frames(self, **options):
         address = dict(root=self.definition, file="skeleton-definition.hjson", key=["bones"])
         selection = dict(mesh=self.mesh, **options)
-        return finish(self.client.asset.find(at=address, source="ue", want="rules", text="frames",
-                                             select=selection)).payload["rule"]
+        return _payload(self.client.asset.find(at=address, source="ue", want="rules", text="frames",
+                                               select=selection))["rule"]
 
     def surface(self, bones, toward):
         """Extreme reference LOD0 vertex by dominant bone, along a component direction.

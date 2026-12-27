@@ -74,6 +74,33 @@ def _json(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
+_ARRAY = (list, tuple)  # Both are emitted as arrays by the JSON writer.
+
+
+def _different_at(actual, requested):
+    """Locate a real readback mismatch without re-encoding the whole document."""
+    if actual == requested:
+        return None
+    if isinstance(actual, dict) and isinstance(requested, dict):
+        if actual.keys() != requested.keys():
+            for source, other in ((requested, actual), (actual, requested)):
+                for key in source:
+                    if key not in other:
+                        return (key,)
+        children = requested.items()
+    elif isinstance(actual, list) and isinstance(requested, _ARRAY):
+        if len(actual) != len(requested):
+            return ()
+        children = enumerate(requested)
+    else:
+        return ()
+    for key, wanted in children:
+        suffix = _different_at(actual[key], wanted)
+        if suffix is not None:
+            return (key, *suffix)
+    return None
+
+
 def _edits(text, before, after, spans, start, end):
     """Yield disjoint replacements in source order, including nested changes."""
     if isinstance(before, dict) and isinstance(after, dict) and before.keys() <= after.keys():
@@ -92,7 +119,7 @@ def _edits(text, before, after, spans, start, end):
             prefix = indent + "  " if braced else ""
             fields = newline.join(f"{prefix}{_json(k)}: {_json(after[k])}" for k in added)
             yield at, at, newline + fields + newline + indent
-    elif isinstance(before, list) and isinstance(after, list) and len(before) == len(after):
+    elif isinstance(before, list) and isinstance(after, _ARRAY) and len(before) == len(after):
         for old, new, (a, b) in zip(before, after, spans[id(before)], strict=True):
             yield from _edits(text, old, new, spans, a, b)
     elif type(before) is not type(after) or before != after:
@@ -110,14 +137,17 @@ def _render(text, old, new, spans):
     return "".join((*parts, text[pos:]))
 
 
-def _key(root, key):
+def _key(root, key, *, add_map=False):
     if not isinstance(key, (list, tuple)):
         raise _error("draft_key_invalid", "Use an at/into location with a key array.")
     path = []
     for part in key:
-        if isinstance(root, list) and isinstance(part, str) and part.isascii() and part.isdecimal():
+        if (add_map and len(path) + 1 == len(key) and isinstance(root, dict)
+                and isinstance(part, str) and part and part not in root):
+            return (*path, part)
+        if isinstance(root, _ARRAY) and isinstance(part, str) and part.isascii() and part.isdecimal():
             part = int(part)
-        if (isinstance(root, list) and type(part) is int and 0 <= part < len(root)
+        if (isinstance(root, _ARRAY) and type(part) is int and 0 <= part < len(root)
                 or isinstance(root, dict) and isinstance(part, str) and part in root):
             root = root[part]
             path.append(part)
@@ -130,13 +160,17 @@ def _key(root, key):
 class DraftDocument:
     """One editable snapshot. value selects the hit, root is the entire file."""
 
-    def __init__(self, path: Path, key):
+    def __init__(self, path: Path, key, *, locate=None, add_map=False):
         self._path = path
+        self._locate = locate
+        self._locations = {}
         self._original = path.read_bytes()
         self._source = self._original.decode("utf-8-sig")
         self._before, self._spans = _decode(self._source)
-        self._key = _key(self._before, key)
+        self._key = _key(self._before, key, add_map=add_map)
         self.root = deepcopy(self._before)
+        owner = self._get(self._key[:-1]) if self._key and add_map else None
+        self._implicit_map = {} if isinstance(owner, dict) and self._key[-1] not in owner else None
 
     @property
     def path(self):
@@ -151,6 +185,72 @@ class DraftDocument:
         for part in parts:
             value = value[part]
         return value
+
+    def add(self, item, key=None, *, properties=None, values=None, links=None, single_links=None):
+        """Expand one resolved template into its map. Return the new editable body.
+
+        No lookup, write or commit. The public row supplies its destination and
+        candidate, including selectors. Use properties={group: {field: value}}.
+        Use links for graph inputs. Materials also accept single_links to write the native object form.
+        """
+        into = item.get("into") if isinstance(item, dict) else None
+        entry = item.get("entry") if isinstance(item, dict) else None
+        if not isinstance(into, dict) or not isinstance(entry, dict) or len(entry) != 1:
+            if isinstance(item, dict) and "query" in item:
+                from ._brief import brief
+                raise _error("draft_template_invalid", "Choose a resolved row with into and entry. " + brief([item]))
+            raise _error("draft_template_invalid", "Select one resolved map entry with into and entry.")
+        suggested, body = next(iter(entry.items()))
+        name = suggested if key is None else key
+        if not isinstance(body, dict) or not isinstance(name, str) or not name:
+            raise _error("draft_template_invalid", "Use an object template with a non-empty map key.")
+        # An add copies a template into this already selected document. The
+        # source asset cannot redirect the write or prevent template reuse.
+        # Client.draft(opened, hit) still enforces the original hit identity.
+        destination = {"file": into.get("file"), "key": into.get("key", ())}
+        address = json.dumps(destination, sort_keys=True)
+        if address not in self._locations:
+            if self._locate is None:
+                raise _error("draft_location_invalid", "Open the destination with client.draft().")
+            path, parts = self._locate(destination)
+            if path != self._path:
+                raise _error("draft_location_invalid", "Template targets another file. Use client.draft(opened, item).")
+            self._locations[address] = parts
+        # A template can name an optional map on a newly authored parent.
+        # Resolve ancestors strictly. Insert only after validating the edit.
+        parts = _key(self.root, self._locations[address], add_map=True)
+        owner = self._get(parts[:-1]) if parts else None
+        missing = isinstance(owner, dict) and parts[-1] not in owner
+        target = {} if missing else self._get(parts)
+        if not isinstance(target, dict):
+            raise _error("draft_template_invalid", "Use direct editing for non-map destinations.")
+        if name in target:
+            raise _error("draft_key_exists", f"{name!r} already exists. Edit it or supply a distinct key.")
+        data = deepcopy(body)
+        for group, fields in (properties or {}).items():
+            attrs = data.setdefault("properties", {}).setdefault(group, {})
+            for field, literal in fields.items():
+                attrs.setdefault(field, {})["value"] = deepcopy(literal)
+        provided = set()
+        for kind, items in (("value", values), ("array", links), ("single", single_links)):
+            for pin, spec in (items or {}).items():
+                if pin in provided:
+                    raise _error("draft_input_conflict", f"Supply {pin!r} as one literal or connection.")
+                provided.add(pin)
+                row = data.setdefault("inputs", {}).setdefault(pin, {})
+                if kind == "value":
+                    row.pop("from", None)
+                    row["value"] = deepcopy(spec)
+                else:
+                    if not isinstance(spec, (list, tuple)) or len(spec) != 2:
+                        raise _error("draft_link_invalid", f"Use (source key, output name) for {pin!r}.")
+                    source = {"node": spec[0], "pin": spec[1]}
+                    row.pop("value", None)
+                    row["from"] = [source] if kind == "array" else source
+        target[name] = data
+        if missing:
+            owner[parts[-1]] = target
+        return data
 
     def matches(self, *terms: str) -> list:
         """Return local (key path, leaf value) pairs for literal names or values.
@@ -172,7 +272,7 @@ class DraftDocument:
         path = []
 
         def visit(value, matched):
-            if isinstance(value, (dict, list)) and value:
+            if (isinstance(value, dict) or isinstance(value, _ARRAY)) and value:
                 entries = value.items() if isinstance(value, dict) else enumerate(value)
                 for key, child in entries:
                     path.append(key)
@@ -186,6 +286,8 @@ class DraftDocument:
 
     @property
     def value(self):
+        if self._implicit_map is not None:
+            return self._get(self._key[:-1]).setdefault(self._key[-1], self._implicit_map)
         return self._get(self._key)
 
     @value.setter
@@ -197,12 +299,19 @@ class DraftDocument:
 
     def save(self) -> bool:
         """Persist local differences only. No UE call, implicit apply or retry."""
+        if self._implicit_map == {}:
+            owner = self._get(self._key[:-1])
+            if owner.get(self._key[-1]) is self._implicit_map:
+                # Inspecting an optional destination must not create a file edit.
+                del owner[self._key[-1]]
         text = _render(self._source, self._before, self.root, self._spans)
         if text == self._source:
             return False
         parsed, spans = _decode(text)
-        if parsed != self.root:
-            raise _error("draft_edit_mismatch", "Edited HJSON did not read back as requested. File unchanged.")
+        mismatch = _different_at(parsed, self.root)
+        if mismatch is not None:
+            raise _error("draft_edit_mismatch",
+                         f"Edited HJSON did not read back as requested at {list(mismatch)!r}. File unchanged.")
         data = text.encode("utf-8-sig" if self._original.startswith(b"\xef\xbb\xbf") else "utf-8")
         path = self.path
         tmp = None
@@ -218,4 +327,5 @@ class DraftDocument:
                 tmp.unlink(missing_ok=True)
         self._original, self._source = data, text
         self._before, self._spans = parsed, spans
+        self._implicit_map = None
         return True

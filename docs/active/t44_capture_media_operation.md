@@ -40,8 +40,10 @@ capture requires its explicit policy. A Level Sequence asset preview uses its
 native preview configuration; independent sequence-camera/time rendering still
 requires `level-sequence/v1` explicitly. Parameters incompatible with the selected
 default fail as `capture_image_default_parameters_invalid` before opening a
-preview, rather than guessing a different observation. `parameters` remains
-required, and `{}` uses that policy's existing defaults.
+preview, rather than guessing a different observation. When both optional
+arguments are omitted, the named SDK method supplies `parameters={}`.
+The request on the wire always includes an object. Raw CLI calls and explicit
+policies still require `parameters`. Native policy selection and validation are unchanged.
 
 The terminal `capture_receipt.policy_id` is always the actual selected policy;
 `policy_defaulted` distinguishes omission from explicit selection. Policy variants
@@ -54,7 +56,7 @@ object without a nested schema (`schema_available: false`); the internal
 `x-uai-policy-contracts` metadata is not exposed by that CLI/SDK descriptor.
 Use the policy contract below and, for native asset preview, the exported `preview/`
 fields. SDK invocation and operation examples live in the
-[CMD guide](../../../../UeAgentInterfaceCMD/docs/active/t44_capture_media_operation.md).
+[CMD guide](t44_capture_media_operation.md).
 
 ## Asset folder contact sheets
 
@@ -626,6 +628,12 @@ print(take)
   releases its own operations. A client-side failure never replays a UE request.
   If retaining the original observations for another edit matters, collect the
   explicit operations first and keep the receipts or materialize their artifacts.
+- For analysis during capture or encoding, pass `on_frame=callback` to either
+  `video.capture` or `video.encode`. It runs locally as `callback(time_seconds, image_bytes)`
+  once per distinct source sample before crop, retiming or repetition. The bytes
+  are the original encoded image. No extra files or UE requests are produced.
+  A callback exception interrupts encoding. Keep the original receipt when
+  iterating on analysis so the same samples can be reused.
 - For a silent loop, capture the half-open interval of one cycle. Omit the repeated
   endpoint and use a fixed framing that also loops. A positive integer `repeat`
   above one reuses those images and their measured intervals, including the
@@ -704,7 +712,7 @@ public request creates a new plan, authorization, service, and invocation
 context. A successful start returns a handle in `start_result.operation`; it is not an artifact
 terminal result. Advance a finite capture with `handle.resume()` until terminal;
 `handle.status()` only observes. Read the receipt and materialize its artifacts before
-`handle.release()`. Cancel and recovery details belong to the [T32 SDK flow](../../../../UeAgentInterfaceCMD/docs/active/t32_long_running.md).
+`handle.release()`. Cancel and recovery details belong to the [T32 SDK flow](t32_long_running.md).
 After release, a cached receipt or an already materialized file remains usable, but
 the released handle cannot query the server or advance the operation. Unknown state
 does not authorize replay of the initiating command.
@@ -718,5 +726,5 @@ For an explicitly authorized batch of historical screenshots, use
 `planned`, review the file count and image bytes, then call the same method with
 `action="commit"`, `expected_images` and `expected_image_bytes` until `finished`.
 The receipt counts actual PNG and marker removals separately. The [capture retention
-contract](../../../Plugins/UeAgentInterface/docs/active/t44_capture_media_operation.md#historical-screenshot-maintenance)
+contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t44_capture_media_operation.md#historical-screenshot-maintenance)
 defines the fixed directory, eligible owners and readback rules.

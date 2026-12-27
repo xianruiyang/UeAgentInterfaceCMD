@@ -28,7 +28,7 @@ The SDK returns the completed scene query in `world.scene_context`. Use
 `client.execute_exact("world.scene_context", params)` for explicit observation
 or cancellation of a deferred query.
 
-Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](../../../Plugins/UeAgentInterface/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
+Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
 
 For a proposed placement in the current editor map, pass the selected draft directory as `input.workspace_root` to either scene query. An explicit region limits the analysis. An `exists` result can stop at the first observed overlap. If the draft or its relevant native inputs change, query it again for current evidence.
 
@@ -50,6 +50,13 @@ if result.operation is not None:
 result.raise_for_error()
 analysis = result.payload["analysis"]
 ```
+
+For loaded spline meshes, `bounds_cm` follows the component's deformed world bounds.
+The component matrix alone does not encode deformation. Geometry queries use
+`spline_mesh_source_lod0`: the mesh build scale followed by the component's spline
+slices, then the placement transform. These are source triangles, not material
+or Nanite output. A changed spline or a different mesh can invalidate the slice
+domain. Inspect coverage for proposed changes that need a live rebuild.
 
 To list objects intersecting a modeled solid in the **current loaded world**, pass the
 exact Actor or component reference (for a particular ISM/HISM placement use the
@@ -115,7 +122,7 @@ for another projection/page; `object_ref` filters one exact object. Each of obje
 facts, surface totals and coverage has its own count and `has_more` indication.
 Names are navigation data, not a statement of narrative purpose. Geometry facts
 are not pass/fail design judgments or proof of visible Z-fighting. See
-[the native contract](../../../Plugins/UeAgentInterface/docs/active/t26_level_world_domain.md#scene-context-and-geometry-analysis)
+[the native contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t26_level_world_domain.md#scene-context-and-geometry-analysis)
 for representations, ratios, unsupported cases and resource bounds.
 
 Completed geometry snapshots retain their materialized facts, totals, coverage
@@ -594,7 +601,7 @@ uncertain import is not an instruction to replay the whole replacement.
 New Actors do not inherit old identities or incoming references. A folder-scope purge is useful
 only when that complete folder scope is intended; it is not required for an exact
 keyed Actor replacement. Same-workspace transaction behavior and remaining
-boundaries are defined in [Plugin T26](../../../Plugins/UeAgentInterface/docs/active/t26_level_world_domain.md#replacement-through-the-existing-workspace).
+boundaries are defined in [Plugin T26](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t26_level_world_domain.md#replacement-through-the-existing-workspace).
 
 Use `workspace.import_changes()` for that same directory. Target identity, revision,
 apply evidence and independent readback remain service-owned; the caller consumes

@@ -1,14 +1,16 @@
 **English** · [简体中文](README.zh-CN.md)
 
-# UAI Python SDK and CLI · 0.7.0
+# UAI Python SDK and CLI · 0.8.0
 
 Query a running Unreal Editor, edit HJSON drafts and read back saved assets. Use `ueagentinterfacecmd` for a single request and `import uai` for a script that needs several results.
 
-**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.25/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.25/UAI-UE5.9.0-Win64-Source.zip) · [Choose an engine version](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.25/docs/UPGRADING.md)
+**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.28/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.28/UAI-UE5.9.0-Win64-Source.zip) · [Choose an engine version](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.28/docs/UPGRADING.md)
+
+Use `client.work()` and `uai.brief()` to reuse local results and inspect details on demand. [Read the eight-task token benchmark](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.28/docs/benchmarks/2026-12-28.md)
 
 ## Connect to UE 5.9.0
 
-Start the [matching UAI 0.6.0 plugin](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.25/README.md) in the editor. From this repository's root, run these commands with Python 3.10 or later. Substitute your project path.
+Start the [matching UAI 0.7.0 plugin](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/README.md) in the editor. From this repository's root, run these commands with Python 3.10 or later. Substitute your project path.
 
 ```powershell
 python.exe .\tools\sdk_environment.py install
@@ -38,10 +40,26 @@ Inside a project, `uai.connect_project()` finds the nearest parent directory wit
 2. Use `doc = ue.draft(opened, hit)` with a search result. Edit the selected value and call `doc.save()` on the draft document. This writes the local file only.
 3. Submit the draft with `ue.asset.apply([opened])`. Inspect the status, any issues and the saved values before relying on a change.
 
+## Reuse a result across scripts
+
+This read-only query keeps a named copy of the result under the project’s temporary directory.
+
+```python
+import uai
+
+with uai.connect_project() as ue:
+    work = ue.work("tmp/my_task")
+    result = ue.project.summary()
+    work.check(result, save="settings")
+    print(uai.brief(result))
+```
+
+Use `work.read("settings")` for the saved data. Query the editor again to verify live state. For authoring, `work.addable` looks up several candidates together and preserves ambiguous matches and misses.
+
 ## Installation options
 
 - `install --with-animation` includes NumPy and SciPy. Run `status` to see what is installed.
 - `uninstall` removes the environment and launcher owned by this installation.
-- Already using a virtual environment? Install from this directory with `python -m pip install ".[authoring]"`. The [release page](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.25) also provides a wheel. Install the `authoring` extra for HJSON and YAML support.
+- Already using a virtual environment? Install from this directory with `python -m pip install ".[authoring]"`. The [release page](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.28) also provides a wheel. Install the `authoring` extra for HJSON and YAML support.
 
 [Detailed SDK and CLI reference in Chinese](docs/PYTHON_SDK_AND_CLI.md) · [License](LICENSE)

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
+from pathlib import Path
 
+from ._brief import _notices, _reported_payload
 from .errors import Error, UsageError
-from .operation import _recovery_path
+from ._operation_recovery import has_recoverable_request
 from .result import Result
-from .artifact import _from_payload as _artifacts_from_payload
+from .artifact import _capture_fields, _from_payload as _artifacts_from_payload
 
 
 def _flow_result(client, result, diagnostics=()):
@@ -24,6 +26,8 @@ def _flow_result(client, result, diagnostics=()):
             "diagnostics": ["flow result unavailable; recover the session without replaying"],
         }
     flow.setdefault("diagnostics", []).extend(diagnostics)
+    if notes := _notices(operation_payload):
+        flow["operation_notices"] = notes
     artifacts = _artifacts_from_payload(client, flow)
     locators = {}
 
@@ -40,6 +44,9 @@ def _flow_result(client, result, diagnostics=()):
                 associate(child)
 
     associate(flow)
+    for group in flow.get("results") or []:
+        if isinstance(group, dict) and group.get("type") == "capture_collection":
+            group.update(_capture_fields(group))
     raw["payload"] = flow
     raw["ok"] = (result.ok and flow.get("execution", {}).get("status") == "succeeded"
                  and flow.get("snapshot", {}).get("paused") is True
@@ -63,6 +70,7 @@ class PieSession:
         self._operation = operation
         self._name = name
         self._flow_name = name + "-flow"
+        self._ref_index = None
 
     @property
     def snapshot(self):
@@ -74,9 +82,89 @@ class PieSession:
         return {"path": fields.get("workspace_path"),
                 "session_active": fields.get("phase") == "active"}
 
+    def refs(self, alias, *properties):
+        """Find published top-level property refs by alias substring and optional property names.
+
+        A player.<role> or <actor>.root_component selector follows the current
+        snapshot, without inferring a component from its name. Keys are the
+        exact aliases of all matches, including ambiguous instances.
+        """
+        snapshot = self.snapshot
+        if isinstance(snapshot, Result):
+            snapshot.raise_for_error()
+        if not snapshot["session_active"] or not snapshot["path"]:
+            raise UsageError(code="pie_session_not_ready", message="Inspect the paused session before looking up references")
+        try:
+            import hjson
+        except ImportError as exc:
+            raise UsageError(code="draft_decoder_unavailable", message="Install the SDK authoring extra or read Current HJSON") from exc
+        current = Path(snapshot["path"]) / "current.hjson"
+        # Reuse only the published ref index while this session is paused. The
+        # full snapshot can be many MB. Neither values nor caller edits survive.
+        stat = current.stat()
+        identity = (current, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+        if self._ref_index is None or self._ref_index[0] != identity:
+            with current.open(encoding="utf-8-sig") as stream:
+                document = hjson.load(stream, object_pairs_hook=dict)
+            index = {}
+
+            def visit(value):
+                if isinstance(value, dict):
+                    ref = value.get("ref")
+                    if isinstance(ref, dict) and ref.get("path") == []:
+                        key, name = ref.get("alias"), ref.get("property")
+                        if isinstance(key, str) and isinstance(name, str):
+                            index.setdefault(key, {})[name] = ref
+                    for child in value.values():
+                        visit(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        visit(child)
+
+            visit(document)
+            root = document.get("root", {})
+            roles = {"player." + field.casefold(): target for field, target in root.get("player", {}).items()
+                     if isinstance(target, str) and target}
+            roots = {actor["alias"]: actor["root_component"] for actor in root.get("actors", [])
+                     if actor.get("alias") and actor.get("root_component")}
+            self._ref_index = identity, index, roles, roots
+
+        names = {name.casefold() for name in properties}
+        token = alias.casefold()
+        _, index, roles, roots = self._ref_index
+        role = token.removesuffix(".root_component")
+        targets = None
+        if role.startswith("player."):
+            targets = {roles[role]} if role in roles else set()
+        if token != role:
+            targets = {component for actor, component in roots.items()
+                       if (actor in targets if targets is not None else role in actor.casefold())}
+        rows = {}
+        for key, fields in index.items():
+            if not (key in targets if targets is not None else token in key.casefold()):
+                continue
+            selected = {k: ref for k, ref in fields.items() if not names or k.casefold() in names}
+            if selected:
+                rows[key] = deepcopy(selected)
+        return rows
+
+    @staticmethod
+    def sample(*refs, count=1, interval_ms=None):
+        """Expand into existing property_get and wait steps. Sample immediately, then at intervals."""
+        if not refs or type(count) is not int or count < 1:
+            raise ValueError("Provide property references and a positive integer sample count")
+        if count > 1 and (type(interval_ms) is not int or interval_ms <= 0):
+            raise ValueError("Set interval_ms to a positive integer for repeated samples")
+        steps = []
+        for i in range(count):
+            if i:
+                steps.append({"type": "wait", "duration_ms": interval_ms})
+            steps.extend({"type": "property_get", "ref": ref} for ref in refs)
+        return steps
+
     def run(self, steps: Sequence[Mapping], *, limits=None, watch_refs=(), unwatch_refs=()):
         """Run once, pause, return ordered results. Never replay a pending flow."""
-        if _recovery_path(self._client, self._flow_name).exists():
+        if has_recoverable_request(self._client, self._flow_name):
             raise UsageError(code="pie_flow_pending", message="use session.resume() to collect the pending flow; do not replay it")
         parameters = {"steps": deepcopy(list(steps))}
         if limits is not None:
@@ -95,6 +183,7 @@ class PieSession:
         return self._finish_flow(result.operation)
 
     def _finish_flow(self, operation, *, closing=False):
+        self._ref_index = None
         result = (operation.close("PIE session close") if closing else operation.finish())
         diagnostics = []
         if operation.runtime_session is not None:
@@ -111,10 +200,10 @@ class PieSession:
 
     def close(self):
         """Cancel any pending flow and end this PIE session through its owner."""
-        if _recovery_path(self._client, self._flow_name).exists():
+        if has_recoverable_request(self._client, self._flow_name):
             flow = self._client.operation.recover(self._flow_name)
             result = self._finish_flow(flow, closing=True)
-            if _recovery_path(self._client, self._flow_name).exists():
+            if has_recoverable_request(self._client, self._flow_name):
                 return result
         result = self._operation.close("PIE session close")
         if self._operation.released:
@@ -129,7 +218,7 @@ class PieNamespace:
     def start(self, name="pie-current", *, instance=0, local_player_index=0,
               viewport_width=None, viewport_height=None):
         """Start paused PIE with optional viewport dimensions in pixels (default 1280x720)."""
-        if _recovery_path(self._client, name).exists():
+        if has_recoverable_request(self._client, name):
             raise UsageError(code="pie_session_exists", message="recover the existing PIE session or choose another name")
         parameters = {"local_player_index": local_player_index}
         if viewport_width is not None:
@@ -160,6 +249,7 @@ class PieNamespace:
             raise UsageError.at_source(code="pie_start_not_ready", message="PIE did not become ready; recover the saved session to inspect or close it",
                              facts={"stage": "session_ready", "terminal_status": "terminal" if terminal else "pending",
                                          "recovery_action": f"client.pie.recover({name!r})"})
+        _reported_payload(ready)
         return PieSession(self._client, operation, name)
 
     def recover(self, name="pie-current"):

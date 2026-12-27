@@ -59,7 +59,8 @@ def resolve_project_relative(
 
 
 
-def draft_location(client: Any, opened: Any, member: Any = None) -> tuple[Path, Any]:
+def draft_location(client: Any, opened: Any, member: Any = None, *,
+                   preview: str | None = None, target: str | None = None) -> tuple[Path, Any]:
     """Bind both the physical file and key to the same open reply and hit."""
     from collections.abc import Mapping
     from .result import Result
@@ -74,6 +75,38 @@ def draft_location(client: Any, opened: Any, member: Any = None) -> tuple[Path, 
         )
 
     data = reply(opened)
+    if preview is not None or target is not None:
+        if member is not None or not isinstance(preview, str) or not preview:
+            invalid("Specify preview=<group> with optional target, or a document location.")
+        from .draft import DraftDocument
+
+        index_name = data.get("preview") if isinstance(data, Mapping) else "preview/index.hjson"
+        if not isinstance(index_name, str) or not index_name:
+            invalid("This asset.open response has no preview index.")
+        index, _ = draft_location(client, data, index_name)
+        if not index.is_file():
+            invalid("No preview index in this workspace. Reopen the asset and check its preview entry.")
+        targets = DraftDocument(index, ()).root
+        if not isinstance(targets, Mapping) or not targets:
+            invalid("The preview index has no targets.")
+        if target is None and len(targets) == 1:
+            target = next(iter(targets))
+        if not isinstance(target, str) or target not in targets:
+            invalid(f"Choose target from the preview index: {', '.join(targets)}.")
+        groups = targets[target]
+        if not isinstance(groups, Mapping):
+            invalid("Expected a group map for the selected preview target.")
+        file = groups.get(preview)
+        if not isinstance(file, str) or not file:
+            invalid(f"Preview {target!r} has groups: {', '.join(groups)}. "
+                    "If the group needs a live view, open the asset editor and refresh the draft.")
+        relative = Path(file.replace("\\", "/"))
+        if relative.anchor or ".." in relative.parts:
+            invalid("The preview index must name a document relative to the index.")
+        selected, _ = draft_location(client, data, index.parent / relative)
+        if not selected.is_relative_to(index.parent) or selected == index or not selected.is_file():
+            invalid("Missing or misplaced preview group. Refresh the asset's preview index.")
+        return selected, ()
     key = ()
     if isinstance(data, Mapping):
         root = data.get("draft")
@@ -95,8 +128,22 @@ def draft_location(client: Any, opened: Any, member: Any = None) -> tuple[Path, 
     directory = project_path(root)
     workspace = (project / "tmp" / "uai-drafts").resolve()
     if (not directory.is_relative_to(workspace) or directory == workspace
-            or not workspace.is_relative_to(project) or not directory.is_dir()):
+            or not workspace.is_relative_to(project)):
         invalid("The draft does not belong to the connected project.")
+    if not directory.is_dir():
+        # Offer existing editor profiles, never substitute another write target.
+        prefix = directory.name.casefold() + "."
+        try:
+            profiles = sorted(
+                peer.relative_to(project).as_posix() for peer in directory.parent.iterdir()
+                if peer.name.casefold().startswith(prefix) and peer.resolve() == peer
+                and (peer / ".uai" / "entry.bin").resolve().is_relative_to(peer)
+                and (peer / ".uai" / "entry.bin").is_file()
+            )
+        except OSError:
+            profiles = []
+        hint = " Opened profiles: " + ", ".join(profiles) if profiles else ""
+        invalid("Draft directory not found. Use the exact draft returned by asset.open." + hint)
     if member is None:
         # UE records the provider's entry, even when the last open selected a
         # different document. Never choose from sibling files or read base.bin.
@@ -139,8 +186,9 @@ def draft_location(client: Any, opened: Any, member: Any = None) -> tuple[Path, 
     return target, key
 
 
-def draft_path(client: Any, opened: Any, member: Any = None) -> Path:
+def draft_path(client: Any, opened: Any, member: Any = None, *,
+               preview: str | None = None, target: str | None = None) -> Path:
     """Resolve an open reply plus a returned at/into location, never the working directory."""
-    return draft_location(client, opened, member)[0]
+    return draft_location(client, opened, member, preview=preview, target=target)[0]
 
 __all__ = ["find_project_root", "resolve_project_relative", "draft_path"]

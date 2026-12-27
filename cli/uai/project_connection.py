@@ -154,11 +154,10 @@ def temporary_connection(
         connection_path.unlink(missing_ok=True)
 
 
-@contextmanager
 def connect_project(
     project: str | Path | None = None, *, io_timeout_seconds: float = 120.0,
-) -> Iterator[Client]:
-    """Use ``with uai.connect_project() as client:`` to obtain the scoped client."""
+) -> Client:
+    """Return an open client. Use a with block or close it after the batch."""
     root = find_project(project)
     with ExitStack() as stack:
         try:
@@ -178,5 +177,6 @@ def connect_project(
                 facts={"stage": "connection_config", "source_file": str(root),
                        "actual_value": getattr(exc, "errno", None)},
             ) from exc
-        client = stack.enter_context(connect(str(path)))
-        yield client
+        # connect resolves configuration and credentials before returning.
+        # Remove the temporary file and restore the environment immediately.
+        return connect(str(path))

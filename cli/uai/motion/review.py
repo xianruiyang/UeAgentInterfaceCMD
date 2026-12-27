@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from .. import video
-from .pose import View, finish, object_path
+from .pose import View, _payload, finish, object_path
 
 
 def intersections(clip, *, lod=0, step=.5, limit=128, window=None, brief=False):
@@ -15,9 +15,9 @@ def intersections(clip, *, lod=0, step=.5, limit=128, window=None, brief=False):
     Return (summary, native result). Use brief=True for a short text summary.
     """
     first, last = (0, clip.frames) if window is None else window
-    result = finish(clip.client.animation.sequence_surface_intersections(
+    result = _payload(clip.client.animation.sequence_surface_intersections(
         clip.animation, clip.rig.mesh, lod, start_frame=first, end_frame=last,
-        step_frames=step, event_limit=limit)).payload
+        step_frames=step, event_limit=limit))
     scope = result["coverage"]
     local = result["local_crossing_review"]
 

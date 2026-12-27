@@ -785,6 +785,8 @@ class CaptureCommands:
         params["subject_ref"] = subject_ref
         if policy_id is not OMITTED:
             params["policy_id"] = policy_id
+        if parameters is OMITTED and policy_id is OMITTED:
+            parameters = {}
         if parameters is OMITTED:
             raise TypeError("image_execute() missing required argument: 'parameters'")
         params["parameters"] = parameters
@@ -5830,7 +5832,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="asset.find",
-            binding_hash="sha256:6dccf2925695bf5d74b54641ba6c50dd416f3d926d9987f1c86e06faab34e7bc",
+            binding_hash="sha256:6eda66cfb193664922ec2f03b37a8d63a0166a7fa160ce9687ebe69f0de56713",
             namespace="asset",
             method="find",
             parameters=(
@@ -9913,7 +9915,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.box.create",
-            binding_hash="sha256:de8986d9e24173fd4048f4c675eab0537eafbe44a5dd989da63f49455c2fcd5b",
+            binding_hash="sha256:d310597d426e83e12172fdecc0e13469dc3d3c447e273eacc1ca235165bee64a",
             namespace="mesh",
             method="primitive_box_create",
             parameters=(
@@ -9976,6 +9978,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
                 ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -9983,7 +9989,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.cylinder.create",
-            binding_hash="sha256:e212a49935966cf49ccfe97fc18020953bc4605470bd907fa59cedb4fd85a347",
+            binding_hash="sha256:48ff8c2187ee542b855be7470228b9e031e5b60b8a0243e45d7823e44e04a442",
             namespace="mesh",
             method="primitive_cylinder_create",
             parameters=(
@@ -10067,6 +10073,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
                 ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -10074,7 +10084,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.hemisphere.create",
-            binding_hash="sha256:579096d3fec15d45a0bb557bd8ca29223ae960419abeeec4bdb2abbb5743d3be",
+            binding_hash="sha256:244242bc7b7d6f92159012797358754f390210f4cf092af69f85e2b1bb6cf32e",
             namespace="mesh",
             method="primitive_hemisphere_create",
             parameters=(
@@ -10137,6 +10147,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
                 ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -10144,7 +10158,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.plane.create",
-            binding_hash="sha256:12533143a191e011256ea78323117b283d3780c1c5e35501d8725a208846fcaa",
+            binding_hash="sha256:8042a5bf30398d426e65c243ad09dd3854b5ba0bb7210a8730eb9b6065eab95a",
             namespace="mesh",
             method="primitive_plane_create",
             parameters=(
@@ -10207,6 +10221,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
                 ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -10214,7 +10232,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.ramp.create",
-            binding_hash="sha256:e8d145a30da74d0c622837d2ed4d07ee23b2b968f7520ca97926d15a1090179e",
+            binding_hash="sha256:a6a8ab0f576bd086e64cf4663952d2b8d4cf7899b8ecb3d4d2bea9610f2d8bb8",
             namespace="mesh",
             method="primitive_ramp_create",
             parameters=(
@@ -10277,6 +10295,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
                 ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -10284,7 +10306,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.ramp_corner.create",
-            binding_hash="sha256:3fb5e8538139efe7c7f06eb65ba275f295399eefe2e63210f0a44f4ea6738129",
+            binding_hash="sha256:29c287d198ade403637128bae8fa69b43a8fca068919e2eca5ed5f9e8d58a907",
             namespace="mesh",
             method="primitive_ramp_corner_create",
             parameters=(
@@ -10340,6 +10362,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
                 ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -10347,7 +10373,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.sphere.create",
-            binding_hash="sha256:65fce6f00631a1e4261172f11c04ca459267e665e3d27b7711ed3f1162679284",
+            binding_hash="sha256:a5c1cfe62c177e4e7638b352117ebf62326ee9db1a2ef753756e73789a95d44d",
             namespace="mesh",
             method="primitive_sphere_create",
             parameters=(
@@ -10410,6 +10436,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
                 ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
+                ),
             ),
             min_wire_version=1,
             max_wire_version=1,
@@ -10417,7 +10447,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="mesh.primitive.stairs.create",
-            binding_hash="sha256:52294feee8557c0344920937739bc2e4c56e300c49dd827a908e616e344b7e6f",
+            binding_hash="sha256:1af3a355adab44047551699a78539b90e86acc66c87501e00d8f0a7f48377173",
             namespace="mesh",
             method="primitive_stairs_create",
             parameters=(
@@ -10500,6 +10530,10 @@ _BINDING_CATALOG = CommandBindingCatalog(
                 ModelResultFieldBinding(
                     name="effect_outcome",
                     source_path=('projection', 'payload', 'effect_outcome'),
+                ),
+                ModelResultFieldBinding(
+                    name="actor_ref",
+                    source_path=('actor_ref',),
                 ),
             ),
             min_wire_version=1,
@@ -13318,7 +13352,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
         ),
         CommandBinding(
             command_id="runtime.scenario.execute",
-            binding_hash="sha256:da34aaec598b724510a3f85307cc97e3fb750b7440a78c6e708ee0c54b5c3aeb",
+            binding_hash="sha256:7b253bf40d8c5af41861541f5b983865b3ea83d0120d5d2e6a9b78e1187d8422",
             namespace="runtime",
             method="scenario_execute",
             parameters=(
@@ -13344,7 +13378,7 @@ _BINDING_CATALOG = CommandBindingCatalog(
             variants=(
                 CommandVariantBinding(
                     variant_id='policy:runtime-scenario:bounded/v2',
-                    request_schema_json='{"additionalProperties":false,"properties":{"parameters":{"additionalProperties":false,"properties":{"expected_pause_epoch":{"minimum":1,"type":"integer"},"expected_workspace_revision":{"minimum":1,"type":"integer"},"limits":{"additionalProperties":false,"properties":{"frame_count":{"minimum":0,"type":"integer"},"game_seconds":{"minimum":0,"type":"number"},"wall_seconds":{"minimum":0,"type":"number"}},"type":"object"},"observation_fields":{"items":{"type":"object"},"type":"array"},"steps":{"items":{"additionalProperties":false,"properties":{"action_ref":{"type":"string"},"alias":{"type":"string"},"amount":{"type":"number"},"at_seconds":{"minimum":0,"type":"number"},"camera":{"type":"string"},"delta":{},"duration":{"minimum":0,"type":"number"},"duration_ms":{"minimum":0,"type":"number"},"event":{"type":"string"},"format":{"type":"string"},"fov_degrees":{"type":"number"},"interval":{"minimum":0,"type":"number"},"key":{"type":"string"},"name":{"type":"string"},"position":{"items":{"type":"number"},"maxItems":2,"minItems":2,"type":"array"},"property":{"type":"string"},"ref":{"type":"object"},"source":{"type":"string"},"text":{"type":"string"},"transform":{"type":"object"},"type":{"enum":["wait","input_key","input_pointer","input_scroll","input_text","input_action","actor_transform","property_write","property_get","property_set","capture","capture_start","capture_stop"],"type":"string"},"value":{},"view_transform":{"type":"object"}},"required":["type"],"type":"object"},"type":"array"},"unwatch_refs":{"items":{"type":"object"},"type":"array"},"watch_refs":{"items":{"type":"object"},"type":"array"}},"required":["expected_pause_epoch","expected_workspace_revision","steps"],"type":"object"},"policy_id":{"const":"policy:runtime-scenario:bounded/v2"},"subject_ref":{"minLength":1,"type":"string"}},"required":["subject_ref","policy_id","parameters"],"type":"object"}',
+                    request_schema_json='{"additionalProperties":false,"properties":{"parameters":{"additionalProperties":false,"properties":{"expected_pause_epoch":{"minimum":1,"type":"integer"},"expected_workspace_revision":{"minimum":1,"type":"integer"},"limits":{"additionalProperties":false,"properties":{"frame_count":{"minimum":0,"type":"integer"},"game_seconds":{"minimum":0,"type":"number"},"wall_seconds":{"minimum":0,"type":"number"}},"type":"object"},"observation_fields":{"items":{"type":"object"},"type":"array"},"steps":{"items":{"additionalProperties":false,"properties":{"action_ref":{"type":"string"},"alias":{"type":"string"},"amount":{"type":"number"},"at_seconds":{"minimum":0,"type":"number"},"camera":{"type":"string"},"delta":{},"duration":{"minimum":0,"type":"number"},"duration_ms":{"minimum":0,"type":"number"},"event":{"type":"string"},"format":{"type":"string"},"fov_degrees":{"type":"number"},"interval":{"minimum":0,"type":"number"},"key":{"type":"string"},"name":{"type":"string"},"position":{"items":{"type":"number"},"maxItems":2,"minItems":2,"type":"array"},"property":{"type":"string"},"ref":{"type":"object"},"source":{"type":"string"},"text":{"type":"string"},"transform":{"type":"object"},"type":{"enum":["wait","input_key","input_pointer","input_scroll","input_text","input_action","actor_transform","property_write","property_get","property_set","capture","capture_start","capture_stop"],"type":"string"},"until":{"additionalProperties":false,"properties":{"op":{"enum":["changed","eq","ne","lt","le","gt","ge"],"type":"string"},"ref":{"type":"object"},"value":{}},"required":["ref","op"],"type":"object"},"value":{},"view_transform":{"type":"object"}},"required":["type"],"type":"object"},"type":"array"},"unwatch_refs":{"items":{"type":"object"},"type":"array"},"watch_refs":{"items":{"type":"object"},"type":"array"}},"required":["expected_pause_epoch","expected_workspace_revision","steps"],"type":"object"},"policy_id":{"const":"policy:runtime-scenario:bounded/v2"},"subject_ref":{"minLength":1,"type":"string"}},"required":["subject_ref","policy_id","parameters"],"type":"object"}',
                     summary='Run one bounded PIE scenario from one verified pause barrier to the next.',
                     parameter_guidance='Use only the activation descriptor request schema and aliases from the latest Current HJSON. property reads and writes use the common typed value wrapper; actor transforms and existing scene cameras use the same session alias resolver. input_action accepts exact UInputAction asset refs with bool, Axis1D, Axis2D or Axis3D samples. capture selects pie_output_surface, the evaluated pie_player_camera, or an aliased/operation-owned transient scene_camera; only scene_camera accepts a transient pose or FOV.',
                     result_guidance='Observe the typed operation until terminal; SDK custody refreshes the runtime-session handle.',

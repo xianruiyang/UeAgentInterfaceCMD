@@ -481,6 +481,45 @@ class OperationNamespace:
                 "policy:world-context:create-blank/v1", "policy:world-context:set-current/v1")):
             self._world_transition = (params["subject_ref"].removeprefix("world:"), handle)
 
+    @staticmethod
+    def _uses_world(command_id, params, package):
+        # An implicit editor-world target is just as dependent on a map
+        # transition as an explicit level path. A successful write in the
+        # outgoing world can otherwise disappear when activation completes.
+        if command_id.startswith(("viewport.", "mesh.", "landscape.", "modeling.actor.",
+                                  "modeling.voxel.", "pcg.component.", "pcg.partition.")):
+            return True
+        if command_id in ("pcg.generated_spatial_data.read", "pcg.data_asset.create_from_level",
+                          "runtime.scenario.execute", "editor.dirty_resources"):
+            return True
+        if command_id == "editor.session":
+            return params.get("family_id") in ("world_context", "runtime_preview")
+        if command_id.startswith("capture."):
+            subject = params.get("subject_ref")
+            return isinstance(subject, str) and subject.startswith(
+                ("capture-subject:viewport:", "capture-subject:actor:"))
+        if command_id.startswith("world."):
+            target = params.get("target")
+            return (not isinstance(target, str) or not target.startswith("/") or
+                    target.partition(".")[0].casefold() == package.casefold())
+
+        def references_level(target):
+            if isinstance(target, Mapping):
+                target = target.get("root")
+            if not isinstance(target, str):
+                return False
+            target = target.replace("\\", "/").rstrip("/").casefold()
+            if "/uai-drafts/" in target:
+                target = "/" + target.rpartition("/uai-drafts/")[2]
+            return target.partition(".")[0] == package.casefold()
+
+        if command_id in ("asset.open", "asset.find"):
+            return references_level(params.get("at"))
+        if command_id in ("asset.apply", "editor.save_resources"):
+            items = params.get("drafts" if command_id == "asset.apply" else "resource_refs")
+            return isinstance(items, (list, tuple)) and any(map(references_level, items))
+        return False
+
     def _before_command(self, command_id, params):
         if self._world_transition is None:
             return None
@@ -488,18 +527,7 @@ class OperationNamespace:
         if handle.released:
             self._world_transition = None
             return None
-        if command_id in ("asset.open", "asset.find"):
-            target = params.get("at")
-            if isinstance(target, Mapping):
-                target = target.get("root")
-            if not isinstance(target, str) or target.partition(".")[0].casefold() != package.casefold():
-                return None
-        elif command_id.startswith("world."):
-            target = params.get("target")
-            if isinstance(target, str) and target.startswith("/") and target.partition(".")[0].casefold() != package.casefold():
-                return None
-        elif not (command_id.startswith("viewport.") or
-                  (command_id == "editor.session" and params.get("family_id") in ("world_context", "runtime_preview"))):
+        if not self._uses_world(command_id, params, package):
             return None
         result = self._finish_world_transition()
         return result if result is not None and not result.ok else None

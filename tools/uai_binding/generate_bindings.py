@@ -358,6 +358,13 @@ def _method_lines(command: Mapping[str, Any]) -> list[str]:
         name = parameter["name"]
         if parameter["required"]:
             if preserve_order and seen_optional:
+                # The wire still requires an object. Only an omitted capture
+                # policy has a native default observation for the subject.
+                if name == "parameters":
+                    lines.extend([
+                        "        if parameters is OMITTED and policy_id is OMITTED:",
+                        "            parameters = {}",
+                    ])
                 lines.extend([
                     f"        if {name} is OMITTED:",
                     f"            raise TypeError(\"{command['method']}() missing required argument: '{name}'\")",
@@ -388,8 +395,8 @@ def _stub_method_lines(command: Mapping[str, Any]) -> list[str]:
         parameter["name"] == "policy_id" and not parameter["required"]
         for parameter in command["parameters"]
     ):
-        # The original positional call and the new omitted-policy keyword call
-        # both keep parameters required to static consumers.
+        # Explicit policies retain their three-argument contract. With no
+        # policy, the client can supply an empty options object.
         explicit = dict(command)
         explicit["command_id"] = ""
         explicit["parameters"] = [
@@ -397,7 +404,10 @@ def _stub_method_lines(command: Mapping[str, Any]) -> list[str]:
             if parameter["name"] == "policy_id" else parameter
             for parameter in command["parameters"]
         ]
-        omitted = {**command, "command_id": ""}
+        omitted = {**command, "command_id": "", "parameters": [
+            {**parameter, "required": False} if parameter["name"] == "parameters" else parameter
+            for parameter in command["parameters"] if parameter["name"] != "policy_id"
+        ]}
         return ["    @overload", *_stub_method_lines(explicit),
                 "    @overload", *_stub_method_lines(omitted)]
     positional, keyword_only = _signature_parts(command["parameters"])

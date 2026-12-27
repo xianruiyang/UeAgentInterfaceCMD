@@ -109,6 +109,23 @@ def store(client, name, record, *, reserve=False, expected_ref=None, replace=Fal
                          diagnostic={"recovery_name": name}) from None
 
 
+def has_recoverable_request(client, name):
+    """A synchronous response with no operation leaves nothing for a flow to recover."""
+    path = recovery_path(client, name)
+    if not path.parent.is_dir():
+        return False
+    with _lock(path.parent):
+        if not path.exists():
+            return False
+        record = load(client, name)
+        if (record.get("phase") == "completed" and record.get("released") is True
+                and record.get("state") == {} and record.get("request", {}).get("request_id")
+                and not record.get("discovered_operation_id")):
+            path.unlink()
+            return False
+        return True
+
+
 def forget(client, name):
     path = recovery_path(client, name)
     if path.parent.is_dir():

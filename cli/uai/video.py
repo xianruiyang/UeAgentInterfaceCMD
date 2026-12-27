@@ -13,6 +13,7 @@ import secrets
 from contextlib import contextmanager
 from pathlib import Path
 
+from ._brief import _reported_payload
 from .local_paths import resolve_project_relative
 
 _VIEW = "capture-subject:viewport:active"
@@ -93,6 +94,12 @@ def _crop(box):
     return f"crop={w}:{h}:{x}:{y}:exact=1,"
 
 
+def _check_crop(box, width, height, index):
+    _crop(box)
+    if not width or not height or box[0]+box[2] > width or box[1]+box[3] > height:
+        raise ValueError(f"Crop outside input {index}")
+
+
 @contextmanager
 def _staging(path):
     # Inherit workspace ACLs on Windows. A mode-0700 temporary directory can lock
@@ -152,10 +159,7 @@ def _movie(path, args, want_audio, *, expected_pts=None, frame_manifest=None):
                       "-show_entries", "packet=pts_time", "-of", "csv=p=0", video).splitlines()]
             if len(actual) != len(expected_pts) or any(abs(a-b) > 2e-6 for a,b in zip(actual, expected_pts)):
                 raise RuntimeError("MP4 presentation times differ from the measured capture")
-        if os.name == "nt":
-            video.rename(path)  # Windows rename never replaces a concurrent output.
-        else:
-            os.link(video, path)
+        _publish(video, path)
     stream = streams["video"]
     return dict(path=str(path), frames=int(stream.get("nb_frames", 0)), seconds=float(stream["duration"]),
                 size=(stream["width"], stream["height"]), audio=want_audio)
@@ -203,9 +207,7 @@ def compare(inputs, destination, *, starts=None, duration=None, crops=None, heig
             raise ValueError(f"Missing requested video or audio stream in {file}")
         box = crops[i]
         if box is not None:
-            _crop(box)
-            if box[0]+box[2] > source["width"] or box[1]+box[3] > source["height"]:
-                raise ValueError(f"Crop outside input {i}")
+            _check_crop(box, source["width"], source["height"], i)
         sizes.append(box[3] if box else source["height"])
         start = _seconds(starts[i], zero=True)
         if "duration" in source:
@@ -238,9 +240,8 @@ def compare(inputs, destination, *, starts=None, duration=None, crops=None, heig
     return _movie(path, args, audio is not None)
 
 
-def _receipt(result):
-    result.raise_for_error()
-    payload = result.payload
+def _receipt(result, payload=None):
+    payload = _reported_payload(result, payload)
     if payload.get("lifecycle_status") != "native_exited_success" or not payload.get("cleanup_complete"):
         raise RuntimeError(payload.get("error_code") or payload.get("lifecycle_status") or "Capture still pending")
     return payload["latest_signal"]["payload"]["capture_receipt"]
@@ -254,7 +255,9 @@ def _samples(data, realtime):
         clock = "sequence_player"
     if realtime and clock not in ("engine_frame", "realtime_clock", "native_continuous_playback"):
         raise ValueError("Live submix requires continuous playback or realtime capture, not timeline seeks")
-    if clock == "sequence_player":
+    if clock == "game_seconds":
+        times = [f["game_seconds"] for f in frames]
+    elif clock == "sequence_player":
         times = [f["actual_time_seconds"] for f in frames]
     elif not realtime and clock in ("native_timeline", "native_continuous_playback"):
         states = [f["preview_state"] for f in frames]
@@ -278,18 +281,166 @@ def _samples(data, realtime):
     return clock, samples
 
 
-def encode(receipt, destination, *, audio_receipt=None, speed=1.0, crop=None, repeat=1):
-    """Encode measured frame times. For silent loops supply one cycle without its duplicate endpoint."""
+def _pie_capture(payload, collection):
+    """Resolve a collection by its public indices, never by traversal order."""
+    groups = [r for r in payload.get("results", []) if r.get("type") == "capture_collection"]
+    matches = [r for r in groups if collection is None or r.get("name") == collection]
+    if len(matches) != 1:
+        raise ValueError(f"Select exactly one collection= name from {[r.get('name') for r in groups]}")
+    group = matches[0]
+    frames = group.get("frames", [])
+    # A missed tick has no image. Keep actual game time, do not fill gaps.
+    images = [f for f in frames if f.get("status") == "succeeded"]
+    return dict(frames=images, capture={"sampling_clock": "game_seconds"},
+                collection=group["name"], status=group.get("status"),
+                missed_frames=group.get("missed_frames", 0),
+                failed_frames=group.get("failed_frames", len(frames) - len(images)))
+
+
+def _image_file(image):
+    source = image._absolute_path
+    if source.suffix.lower() not in (".png", ".jpg", ".jpeg", ".bmp"):
+        raise ValueError("An individual capture must be an image")
+    return source
+
+
+def _pie_image(receipt, frame, ordinal):
+    index = frame.get("artifact_index")
+    if type(index) is not int or not 0 <= index < len(receipt.artifacts):
+        raise ValueError(f"PIE sample {ordinal} has no individual capture artifact")
+    return receipt.artifacts[index]
+
+
+_SHEET_WIDTH, _SHEET_HEIGHT, _SHEET_LIMIT = 1728, 1152, 12
+
+
+def _sheet_page(images, target, crop, native_cols):
+    # One decoder per image. Cells keep the original aspect, including portrait
+    # captures. Letterbox rather than stretching a narrow source to fill a cell.
+    n = len(images)
+    if crop is not None:
+        # Preserve source pixels for detail inspection, including odd coordinates.
+        cols = min(n, native_cols)
+        w, h = crop[2:]
+        transform = _crop(crop) + "setsar=1"
+    else:
+        cols = min(n, math.ceil(math.sqrt(n * 0.82)))
+        rows = math.ceil(n / cols)
+        w, h = _SHEET_WIDTH // cols, _SHEET_HEIGHT // rows
+        transform = (f"scale={w}:{h}:force_original_aspect_ratio=decrease:"
+                     f"flags=lanczos,setsar=1,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:0x15171a")
+    inputs, filters, layout = [], [], []
+    for i, image in enumerate(images):
+        inputs.extend(["-threads", "1", "-i", _image_file(image)])
+        filters.append(f"[{i}:v]format=rgb24,{transform}[v{i}]")
+        layout.append(f"{(i % cols) * (w+4)}_{(i // cols) * (h+4)}")
+    if n > 1:
+        filters.append("".join(f"[v{i}]" for i in range(n)) +
+                       f"xstack=inputs={n}:layout={'|'.join(layout)}:fill=0x383a3d[out]")
+    _run("ffmpeg", "-nostdin", "-v", "error", "-n", *inputs, "-filter_complex_threads", "2",
+         "-filter_complex", ";".join(filters), "-map", "[out]" if n > 1 else "[v0]",
+         "-frames:v", "1", "-update", "1", "-threads", "2", target)
+    if not target.is_file() or not target.stat().st_size:
+        raise RuntimeError("The capture sheet has no image data")
+
+
+def _sheet_input(receipt, collection, crop, images, names, issues):
+    payload = _reported_payload(receipt)
+    groups = [g for g in payload.get("results", []) if g.get("type") == "capture_collection"
+              and (collection is None or g.get("name") == collection)]
+    if not groups:
+        raise ValueError("PNG needs a matching PIE capture collection")
+    for group in groups:
+        frames = group.get("frames", [])
+        before = len(images)
+        for f in frames:
+            if f.get("status") == "succeeded":
+                if crop is not None:
+                    _check_crop(crop, f.get("width"), f.get("height"), len(images))
+                images.append(_pie_image(receipt, f, len(images)))
+        actual = len(images) - before
+        names.append((group["name"], actual))
+        missed = group.get("missed_frames", 0)
+        failed = max(group.get("failed_frames", 0), len(frames) - actual)
+        if missed or failed or not actual or group.get("status") != "succeeded":
+            issues.append(dict(collection=group["name"], status=group.get("status"),
+                               missed_frames=missed, failed_frames=failed))
+
+
+def _sheets(receipt, destination, collection, crop):
+    # A capture's artifact index is local to its result, even if several runs
+    # use the same collection names. Resolve handles before combining pages.
+    batch = isinstance(receipt, (list, tuple))
+    images, names, issues, counts = [], [], [], []
+    for index, item in enumerate(receipt if batch else (receipt,)):
+        start, prior = len(names), len(issues)
+        _sheet_input(item, collection, crop, images, names, issues)
+        counts.append(len(names) - start)
+        if batch:
+            for issue in issues[prior:]:
+                issue["receipt_index"] = index
+    if not images:
+        raise ValueError(f"No successful individual images: {issues}")
+    path, _ = resolve_project_relative(images[0]._client, destination)
+    native_cols = None
+    per_page = _SHEET_LIMIT
+    if crop is not None:
+        native_cols = max(1, (_SHEET_WIDTH + 4) // (crop[2] + 4))
+        native_rows = max(1, (_SHEET_HEIGHT + 4) // (crop[3] + 4))
+        per_page = min(per_page, native_cols * native_rows)
+    pages = [path if not i else path.with_name(f"{path.stem}-{i+1}.png")
+             for i in range(math.ceil(len(images) / per_page))]
+    for page in pages:
+        if page.exists():
+            raise FileExistsError(page)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _staging(path) as work:
+        for i, page in enumerate(pages):
+            _sheet_page(images[per_page*i:per_page*(i+1)], work / page.name, crop, native_cols)
+        for page in pages:
+            _publish(work / page.name, page)
+    result = dict(path=str(path), pages=list(map(str, pages)), frames=len(images), collections=names, issues=issues)
+    if batch:
+        result["collections_per_receipt"] = counts
+    return result
+
+
+def _publish(staged, path):
+    if os.name == "nt":
+        staged.rename(path)  # Windows rename never replaces a concurrent output.
+    else:
+        os.link(staged, path)
+
+
+def encode(receipt, destination, *, audio_receipt=None, speed=1.0, crop=None, repeat=1, collection=None,
+           on_frame=None):
+    """MP4 for motion or PNG sheets from one or more PIE results. PNG crops retain native pixels."""
     if type(repeat) is not int or repeat < 1:
         raise ValueError("repeat must be a positive integer")
     if repeat > 1 and audio_receipt is not None:
         raise ValueError("repeat is for silent image cycles. Encode synced audio with repeat=1.")
-    data = _receipt(receipt)
+    if Path(destination).suffix.lower() == ".png":
+        if audio_receipt is not None or speed != 1 or repeat != 1 or on_frame is not None:
+            raise ValueError("Use MP4 for audio, retiming, repeats or on_frame")
+        return _sheets(receipt, destination, collection, crop)
+    receipt.raise_for_error()
+    payload = receipt.payload
+    if collection is not None or "execution" in (payload or {}):
+        _reported_payload(receipt, payload)
+        if audio_receipt is not None:
+            raise ValueError("PIE game time is not a live audio clock")
+        data = _pie_capture(payload, collection)
+        if len(data["frames"]) < 2 or not receipt.artifacts:
+            raise ValueError("Need at least two observed PIE frames with individual images")
+        path, _ = resolve_project_relative(receipt.artifacts[0]._client, destination)
+        result = _encode_frames(receipt, data, _output(path), None, speed, crop, repeat, on_frame)
+        return dict(result, **{k: data[k] for k in ("collection", "status", "missed_frames", "failed_frames")})
+    data = _receipt(receipt, payload)
     path, _ = resolve_project_relative(receipt.primary_artifact._client, destination)
-    return _encode_frames(receipt, data, _output(path), audio_receipt, speed, crop, repeat)
+    return _encode_frames(receipt, data, _output(path), audio_receipt, speed, crop, repeat, on_frame)
 
 
-def _frame_input(receipt, data, speed, repeat, realtime):
+def _frame_input(receipt, data, speed, repeat, realtime, on_frame=None):
     clock, samples = _samples(data, realtime)
     t0 = samples[0][0]
     us = [round((t-t0)*1_000_000/speed) for t, _ in samples]
@@ -301,17 +452,21 @@ def _frame_input(receipt, data, speed, repeat, realtime):
     rows = ["ffconcat version 1.0"]
     extra = receipt.additional_artifacts
     primary = receipt.primary_artifact
-    for i, (_, frame) in enumerate(samples):
-        if frame.get("uses_primary_artifact"):
+    for i, (timestamp, frame) in enumerate(samples):
+        if clock == "game_seconds":
+            image = _pie_image(receipt, frame, i)
+        elif frame.get("uses_primary_artifact"):
             image = primary
         else:
             index = frame.get("raw_artifact_index")
             if type(index) is not int or not 0 <= index < len(extra):
                 raise ValueError(f"Sample {i} has no individual image. Capture with write_individual_frames enabled.")
             image = extra[index]
-        source = image._absolute_path
-        if source.suffix.lower() not in (".png", ".jpg", ".jpeg", ".bmp"):
-            raise ValueError("An individual capture must be an image")
+        source = _image_file(image)
+        if on_frame is not None:
+            # Keep machine paths private. A repeat or retime doesn't create a
+            # new observation. No extra read, copy or UE request by default.
+            on_frame(timestamp, source.read_bytes())
         # Use a quoted local URL in the concat demuxer. No per-frame hardlinks or
         # cross-volume copies. Newlines cannot be represented in a manifest row.
         local = source.as_posix()
@@ -358,9 +513,10 @@ def encode_views(receipts, destination, *, speed=1.0, repeat=1):
                 views=count, max_gap=max(gaps)*speed/1e6, **timing)
 
 
-def _encode_frames(receipt, data, path, audio_receipt, speed, crop, repeat=1):
+def _encode_frames(receipt, data, path, audio_receipt, speed, crop, repeat=1, on_frame=None):
     speed = _seconds(speed)
-    rows, clock, samples, us, gaps, tail, timing = _frame_input(receipt, data, speed, repeat, audio_receipt is not None)
+    rows, clock, samples, us, gaps, tail, timing = _frame_input(
+        receipt, data, speed, repeat, audio_receipt is not None, on_frame)
     t0 = samples[0][0]
     args = []
     if audio_receipt is not None:
@@ -387,29 +543,134 @@ def _encode_frames(receipt, data, path, audio_receipt, speed, crop, repeat=1):
                 duplicates=len(data["frames"])-len(samples), max_gap=max(gaps)*speed/1e6, **timing)
 
 
-def capture(client, destination, *, subject_ref=_VIEW, policy_id=None, parameters=None,
-            audio_seconds=None, submix=_MASTER, speed=1.0, crop=None, timeout=None):
-    """Capture through existing operations. Output is a new project-relative MP4.
+def _view_vector(items, name):
+    if (not isinstance(items, (list, tuple)) or len(items) != 3
+            or not all(type(n) in (int, float) and math.isfinite(n) for n in items)):
+        raise ValueError(f"{name} needs three finite numbers")
+    return list(items)
 
-    The optional live recording starts first. Allow time for UE warmup and readback.
-    The returned first/last times are pre-retime. Failed operations aren't resubmitted.
+
+def _view_rotation(angles):
+    # UE FRotator (pitch, yaw, roll), in degrees, to quaternion XYZW.
+    p, y, r = (math.radians(n) / 2 for n in _view_vector(angles, "rotation_degrees"))
+    sp, sy, sr = map(math.sin, (p, y, r))
+    cp, cy, cr = map(math.cos, (p, y, r))
+    return [cr*sp*sy - sr*cp*cy, -cr*sp*cy - sr*cp*sy,
+            cr*cp*sy - sr*sp*cy, cr*cp*cy + sr*sp*sy]
+
+
+def _view_patch(snapshot, *, location_cm=None, rotation_degrees=None, look_at_cm=None,
+                game_view=None, fov_degrees=None, view_mode=None):
+    patch = {k: v for k, v in (("game_view", game_view), ("fov_degrees", fov_degrees),
+                                ("view_mode", view_mode)) if v is not None}
+    if location_cm is not None or rotation_degrees is not None or look_at_cm is not None:
+        tr = dict(snapshot["camera"]["camera_transform"])
+        values = list(tr["components"])
+        if location_cm is not None:
+            values[:3] = _view_vector(location_cm, "location_cm")
+        if look_at_cm is not None:
+            if rotation_degrees is not None:
+                raise ValueError("Choose look_at_cm or rotation_degrees")
+            x, y, z = (a-b for a, b in zip(_view_vector(look_at_cm, "look_at_cm"), values[:3]))
+            if not (x or y or z):
+                raise ValueError("look_at_cm coincides with the camera")
+            rotation_degrees = (math.degrees(math.atan2(z, math.hypot(x, y))),
+                                math.degrees(math.atan2(y, x)), 0)
+        if rotation_degrees is not None:
+            values[3:7] = _view_rotation(rotation_degrees)
+        patch.update(camera_transform={**tr, "components": values}, camera_transform_mode="absolute")
+    return patch
+
+
+def _verified_view(result, action):
+    from ._brief import brief
+    data = result.raise_for_error().payload
+    outcome = data.get("projection", {}).get("payload", {})
+    if (outcome.get("status") != "verified" or outcome.get("effect_outcome") != "complete"
+            or data.get("warnings") or result.diagnostics):
+        raise RuntimeError(f"Viewport {action}: {brief(result)}")
+
+
+@contextmanager
+def _temporary_view(client, view):
+    if view is None:
+        yield
+        return
+    instances = _reported_payload(client.viewport.instance_list())["instances"]
+    selected = [item for item in instances if item.get("capture_active")]
+    if len(selected) != 1:
+        raise ValueError(f"Expected one active level capture viewport, got {instances}")
+    ref = selected[0]["viewport_ref"]
+    snapshot = _reported_payload(client.viewport.state_read(ref, context={}))
+    patch = _view_patch(snapshot, **view)
+    if not patch:
+        yield
+        return
+    try:
+        _verified_view(client.viewport.state_update(ref, input={"state_patch": patch}, context={}), "update")
+        yield
+    finally:
+        _verified_view(client.viewport.state_restore(ref, input={"snapshot": snapshot}, context={}), "restore")
+
+
+def capture(client, destination, *, subject_ref=_VIEW, policy_id=None, parameters=None,
+            audio_seconds=None, submix=_MASTER, speed=1.0, crop=None, timeout=None, on_frame=None,
+            view=None):
+    """Capture a new project-relative MP4 or PNG. Set view for a temporary level camera.
+
+    view accepts location_cm, look_at_cm or rotation_degrees (pitch, yaw, roll),
+    fov_degrees, game_view and view_mode. Camera state is restored on exit.
+    The optional live recording starts first. First/last times are pre-retime.
+    on_frame(time_seconds, encoded_image_bytes) observes original sequence frames.
     """
-    path, _ = resolve_project_relative(client, destination)
-    path = _output(path)
-    _seconds(speed)
-    _crop(crop)
-    params = dict(parameters or {})
-    if subject_ref == _VIEW and not policy_id:
-        policy_id = "policy:image-capture:viewport-sequence/v1"
-    if policy_id == _SEQUENCE:
-        if audio_seconds is not None:
-            raise ValueError("A frame-stepped Level Sequence has no realtime audio clock")
-        params.setdefault("create_frame_sheet", False)
-        params["write_individual_frames"] = True
-    elif subject_ref == _VIEW:
-        params.setdefault("frame_count", 24)
+    path, relative = resolve_project_relative(client, destination)
+    still = path.suffix.lower() == ".png"
+    if still:
+        if path.exists():
+            raise FileExistsError(path)
+        if audio_seconds is not None or speed != 1.0 or crop is not None or on_frame is not None:
+            raise ValueError("PNG stills do not take MP4 recording or retiming options")
     else:
-        params.setdefault("mode", "sequence")
+        path = _output(path)
+        _seconds(speed)
+        _crop(crop)
+    if view is not None and (subject_ref != _VIEW or policy_id == _SEQUENCE):
+        raise ValueError("view controls the active level viewport only")
+    params = dict(parameters or {})
+    if not still:
+        if subject_ref == _VIEW and not policy_id:
+            policy_id = "policy:image-capture:viewport-sequence/v1"
+        if policy_id == _SEQUENCE:
+            if audio_seconds is not None:
+                raise ValueError("A frame-stepped Level Sequence has no realtime audio clock")
+            params.setdefault("create_frame_sheet", False)
+            params["write_individual_frames"] = True
+        elif subject_ref == _VIEW:
+            params.setdefault("frame_count", 24)
+        else:
+            params.setdefault("mode", "sequence")
+    request = dict(subject_ref=subject_ref, parameters=params)
+    if policy_id is not None:
+        request["policy_id"] = policy_id
+    with _temporary_view(client, view):
+        receipt, data, audio = _capture_receipts(client, request, audio_seconds, submix, timeout)
+    if still:
+        from ._brief import _viewport_capture
+        image = receipt.primary_artifact
+        if not image or image.media_type != "image/png" or "frames" in data:
+            raise ValueError("Use a single PNG policy for .png or a sequence policy for .mp4")
+        image.materialize(relative, on_conflict="error")
+        summary = _viewport_capture(receipt.payload)
+        result = dict(path=str(path), size=(data.get("width"), data.get("height")),
+                      capture=summary["capture"] if summary.keys() == {
+                          "capture", "cleanup_complete", "lifecycle_status", "retry_safe"} else summary)
+        if receipt.diagnostics:
+            result["diagnostics"] = receipt.diagnostics
+        return result
+    return _encode_frames(receipt, data, path, audio, speed, crop, on_frame=on_frame)
+
+
+def _capture_receipts(client, request, audio_seconds, submix, timeout):
     operations = []
     try:
         if audio_seconds is not None:
@@ -420,17 +681,17 @@ def capture(client, destination, *, subject_ref=_VIEW, policy_id=None, parameter
             sound = recording.operation
             operations.append(sound)
             sound.resume().raise_for_error()
-        request = dict(subject_ref=subject_ref, parameters=params)
-        if policy_id is not None:
-            request["policy_id"] = policy_id
         started = client.capture.image_execute(**request)
         started.raise_for_error()
         images = started.operation
-        operations.append(images)
-        receipt = images.finish(timeout=timeout)
+        if images is not None:
+            operations.append(images)
+            receipt = images.finish(timeout=timeout)
+        else:
+            receipt = started
         data = _receipt(receipt)
         audio = sound.finish(timeout=timeout) if audio_seconds is not None else None
-        return _encode_frames(receipt, data, path, audio, speed, crop)
+        return receipt, data, audio
     except BaseException as error:
         pending = []
         for op in reversed(operations):

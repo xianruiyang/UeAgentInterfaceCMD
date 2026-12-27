@@ -8,7 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from ..workspace import load_hjson
-from .pose import Mount, Pose, _sight_rays, finish, frame, opened, package, project, unit
+from .pose import Mount, Pose, _payload, _sight_rays, frame, opened, package, project, unit
 
 
 def _plain(value):
@@ -28,13 +28,13 @@ def _actor(rig, name):
     if name and ":" in name:
         return name
     client = rig.client
-    worlds = finish(client.world.summary()).payload["worlds"]
+    worlds = _payload(client.world.summary())["worlds"]
     paths = [world["object_path"] for world in worlds if world.get("world_type", "editor").lower() == "editor"]
     if len(paths) != 1:
         raise ValueError(f"Pass the actor object_ref for a unique editor world. Candidates: {paths}")
     options = dict(containers=["actors"], fields=["name", "object_ref", "type"])
-    items = finish(client.content_graph.compound(target=paths[0],
-                   input=dict(section="items", options=options))).payload["sections"]["items"]
+    items = _payload(client.content_graph.compound(target=paths[0],
+                     input=dict(section="items", options=options)))["sections"]["items"]
     if name is None:
         candidates = [i for i in items if i.get("type") == "/Script/Engine.SkeletalMeshActor"]
         if len(candidates) != 1:
@@ -52,7 +52,7 @@ def _actor(rig, name):
 
 def _create(client, target, kind, **inputs):
     at = {"folder": target.rsplit("/", 1)[0]}
-    options = finish(client.asset.find(at=at, text=kind, want="addable", template=True)).payload["items"]
+    options = _payload(client.asset.find(at=at, text=kind, want="addable", template=True))["items"]
     if len(options) != 1:
         raise ValueError(f"Expected one native {kind} factory, got {options[:4]}")
     factory = dict(options[0]["create"])
@@ -62,7 +62,7 @@ def _create(client, target, kind, **inputs):
 
 
 def _apply(client, paths, *, editing=False):
-    receipt = finish(client.asset.apply(drafts=[str(p) for p in paths])).payload
+    receipt = _payload(client.asset.apply(drafts=[str(p) for p in paths]))
     if receipt.get("status") != "applied" and not (editing and receipt.get("status") == "unchanged"):
         raise ValueError(receipt.get("status"), receipt.get("issues", receipt))
     return receipt
@@ -362,8 +362,8 @@ class Clip:
         args = dict(skeletal_mesh=self.rig.mesh, **options)
         if self.delta is not None and "range_s" not in options and "loop_delta" not in options:
             args["loop_delta"] = self._period(world=False)
-        rule = finish(self.client.asset.find(at=self.animation, want="rules", text="motion_analysis", source="ue",
-                                              where={"motion": args})).payload["rule"]
+        rule = _payload(self.client.asset.find(at=self.animation, want="rules", text="motion_analysis", source="ue",
+                                               where={"motion": args}))["rule"]
         return rule["motion_analysis"]
 
     def support(self, bone, start, end, offset=(0, 0, 0), normal=(0, 0, 1), *, surface_plane=None):
