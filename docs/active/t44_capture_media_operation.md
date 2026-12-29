@@ -55,8 +55,8 @@ to inspect the current public policy enum. The public `parameters` descriptor is
 object without a nested schema (`schema_available: false`); the internal
 `x-uai-policy-contracts` metadata is not exposed by that CLI/SDK descriptor.
 Use the policy contract below and, for native asset preview, the exported `preview/`
-fields. SDK invocation and operation examples live in the
-[CMD guide](t44_capture_media_operation.md).
+fields. See the SDK examples for [asset previews](../PYTHON_SDK_AND_CLI.md#单资产预览)
+and [temporary camera views](../PYTHON_SDK_AND_CLI.md#截图与临时取景).
 
 ## Asset folder contact sheets
 
@@ -628,6 +628,25 @@ print(take)
   releases its own operations. A client-side failure never replays a UE request.
   If retaining the original observations for another edit matters, collect the
   explicit operations first and keep the receipts or materialize their artifacts.
+- Use `r = uai.video.review(take, "tmp/frames.png", width=160, layout=(6,5))`
+  with a finished capture, an encode result or a local path. Like `compare`, local paths
+  are relative to the working directory. New PNG pages contain every decoded frame
+  left to right, then down, without rotating the coded pixels or changing the rate.
+  Read `r["pages"]` and `r["times"]` for the full list and display timestamps in
+  seconds. Empty cells at the end of the last page contain no samples. Omitting
+  the PNG gives timing without writing images. For a local player, call
+  `uai.video.review(take, on_frame=show, width=160)`. Each call to
+  `show(time_in_clip, jpeg_bytes)` supplies one encoded preview. Schedule
+  presentation by differences from the first timestamp. No player is launched.
+  Pages and JPEGs support an optional `crop=(left, top, width, height)` in
+  source pixels before scaling. Both use FFmpeg without an image library.
+  Add `on_rgb=callback` to receive
+  `(time_in_clip, rgb)` once per frame at full coded resolution as a read-only
+  uint8 NumPy array of shape (height, width, 3). Only this callback needs NumPy.
+  Cropping and scaling never affect that array. Requesting both callbacks
+  runs the RGB pass first, then the JPEG pass. Clip time includes speed
+  changes. Check source times and missed exposures on
+  the original capture. Review does not measure audio or decide visual correctness.
 - For analysis during capture or encoding, pass `on_frame=callback` to either
   `video.capture` or `video.encode`. It runs locally as `callback(time_seconds, image_bytes)`
   once per distinct source sample before crop, retiming or repetition. The bytes
@@ -712,7 +731,7 @@ public request creates a new plan, authorization, service, and invocation
 context. A successful start returns a handle in `start_result.operation`; it is not an artifact
 terminal result. Advance a finite capture with `handle.resume()` until terminal;
 `handle.status()` only observes. Read the receipt and materialize its artifacts before
-`handle.release()`. Cancel and recovery details belong to the [T32 SDK flow](t32_long_running.md).
+`handle.release()`. See the [T32 SDK flow](t32_long_running.md) for cancellation and recovery.
 After release, a cached receipt or an already materialized file remains usable, but
 the released handle cannot query the server or advance the operation. Unknown state
 does not authorize replay of the initiating command.
@@ -726,5 +745,5 @@ For an explicitly authorized batch of historical screenshots, use
 `planned`, review the file count and image bytes, then call the same method with
 `action="commit"`, `expected_images` and `expected_image_bytes` until `finished`.
 The receipt counts actual PNG and marker removals separately. The [capture retention
-contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t44_capture_media_operation.md#historical-screenshot-maintenance)
+contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t44_capture_media_operation.md#historical-screenshot-maintenance)
 defines the fixed directory, eligible owners and readback rules.

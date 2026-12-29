@@ -60,7 +60,7 @@ def resolve_project_relative(
 
 
 def draft_location(client: Any, opened: Any, member: Any = None, *,
-                   preview: str | None = None, target: str | None = None) -> tuple[Path, Any]:
+                   file: str | PurePath | None = None, preview: str | None = None, target: str | None = None) -> tuple[Path, Any]:
     """Bind both the physical file and key to the same open reply and hit."""
     from collections.abc import Mapping
     from .result import Result
@@ -74,6 +74,10 @@ def draft_location(client: Any, opened: Any, member: Any = None, *,
             facts={"property_path": "file", "phase": "draft_file"},
         )
 
+    if file is not None:
+        if member is not None or not isinstance(file, (str, PurePath)) or not file:
+            invalid("Use file=<draft filename> or one member location, not both.")
+        member = file
     data = reply(opened)
     if preview is not None or target is not None:
         if member is not None or not isinstance(preview, str) or not preview:
@@ -187,8 +191,8 @@ def draft_location(client: Any, opened: Any, member: Any = None, *,
 
 
 def draft_path(client: Any, opened: Any, member: Any = None, *,
-               preview: str | None = None, target: str | None = None) -> Path:
+               file: str | PurePath | None = None, preview: str | None = None, target: str | None = None) -> Path:
     """Resolve an open reply plus a returned at/into location, never the working directory."""
-    return draft_location(client, opened, member, preview=preview, target=target)[0]
+    return draft_location(client, opened, member, file=file, preview=preview, target=target)[0]
 
 __all__ = ["find_project_root", "resolve_project_relative", "draft_path"]

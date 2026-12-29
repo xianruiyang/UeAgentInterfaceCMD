@@ -5,10 +5,13 @@ interpretation, validation, merging and publication.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import re
+import sys
 import tempfile
 
 from .errors import UsageError
@@ -16,6 +19,50 @@ from .errors import UsageError
 
 def _error(code, message):
     return UsageError(code=code, message=message)
+
+
+def _omitted_rows(before, after):
+    """Identify omitted object rows without treating them as delete instructions."""
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return
+    for field, rows in before.items():
+        kept = after.get(field)
+        if not isinstance(rows, dict) or not isinstance(kept, dict):
+            continue
+        for key, body in rows.items():
+            if key not in kept and isinstance(body, dict):
+                yield (field, key)
+
+
+def _set_properties(data, properties):
+    for group, fields in (properties or {}).items():
+        attrs = data.setdefault("properties", {}).setdefault(group, {})
+        for field, literal in fields.items():
+            attrs.setdefault(field, {})["value"] = deepcopy(literal)
+
+
+_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
+
+def _pin_literal(item, pin, value):
+    """Expand numeric vector shorthand only for explicit, typed template inputs."""
+    inputs = item.get("inputs")
+    kind = inputs.get(pin) if isinstance(inputs, dict) else None
+    if kind == "struct<Vector2D>" or kind == "struct<Vector>":
+        # K2 parses Vector as a comma-separated triplet, but Vector2D via
+        # UScriptStruct import text. Never rewrite untyped or text pins.
+        if isinstance(value, str) and kind == "struct<Vector2D>":
+            parts = [s.strip() for s in value.split(",")]
+        elif isinstance(value, (tuple, list)) and all(type(v) in (int, float) for v in value):
+            parts = list(map(str, value))
+        else:
+            return deepcopy(value)
+        if all(_NUMBER.fullmatch(part) for part in parts):
+            if kind == "struct<Vector2D>" and len(parts) == 2:
+                return f"(X={parts[0]},Y={parts[1]})"
+            if kind == "struct<Vector>" and len(parts) == 3:
+                return ",".join(parts)
+    return deepcopy(value)
 
 
 def _object(pairs):
@@ -227,10 +274,7 @@ class DraftDocument:
         if name in target:
             raise _error("draft_key_exists", f"{name!r} already exists. Edit it or supply a distinct key.")
         data = deepcopy(body)
-        for group, fields in (properties or {}).items():
-            attrs = data.setdefault("properties", {}).setdefault(group, {})
-            for field, literal in fields.items():
-                attrs.setdefault(field, {})["value"] = deepcopy(literal)
+        _set_properties(data, properties)
         provided = set()
         for kind, items in (("value", values), ("array", links), ("single", single_links)):
             for pin, spec in (items or {}).items():
@@ -240,7 +284,7 @@ class DraftDocument:
                 row = data.setdefault("inputs", {}).setdefault(pin, {})
                 if kind == "value":
                     row.pop("from", None)
-                    row["value"] = deepcopy(spec)
+                    row["value"] = _pin_literal(item, pin, spec)
                 else:
                     if not isinstance(spec, (list, tuple)) or len(spec) != 2:
                         raise _error("draft_link_invalid", f"Use (source key, output name) for {pin!r}.")
@@ -253,20 +297,28 @@ class DraftDocument:
         return data
 
     def matches(self, *terms: str) -> list:
-        """Return local (key path, leaf value) pairs for literal names or values.
+        """Return local (key path, leaf value) pairs for names or literal values.
 
         Search the current file, including unsaved edits. A matching container
-        key includes the values below it. This does not infer UE references.
+        key includes the values below it. Keys also match without whitespace.
+        This does not change keys, interpret string values as names or infer UE references.
         """
         needles = tuple(t.casefold() for t in terms if t)
         if not needles:
             return []
 
-        def contains(text):
+        names = tuple("".join(t.split()) for t in needles if t.strip())
+
+        def contains(text, *, key=False):
             if not isinstance(text, str):
                 return False
             folded = text.casefold()
-            return any(t in folded for t in needles)
+            if any(t in folded for t in needles):
+                return True
+            if not key:
+                return False
+            joined = "".join(folded.split())
+            return any(name in joined for name in names)
 
         hits = []
         path = []
@@ -276,7 +328,7 @@ class DraftDocument:
                 entries = value.items() if isinstance(value, dict) else enumerate(value)
                 for key, child in entries:
                     path.append(key)
-                    visit(child, matched or contains(key))
+                    visit(child, matched or contains(key, key=True))
                     path.pop()
             elif matched or contains(value):
                 hits.append((path.copy(), value))
@@ -313,6 +365,32 @@ class DraftDocument:
             raise _error("draft_edit_mismatch",
                          f"Edited HJSON did not read back as requested at {list(mismatch)!r}. File unchanged.")
         data = text.encode("utf-8-sig" if self._original.startswith(b"\xef\xbb\xbf") else "utf-8")
+        omitted = next(_omitted_rows(self._before, parsed), None)
+        if omitted is not None:
+            print(f"draft: omitted local row {ascii(omitted)}. For explicit UE member deletion "
+                  "keep the key and use {'$delete': True} where supported.", file=sys.stderr)
+        self._replace(data)
+        self._original, self._source = data, text
+        self._before, self._spans = parsed, spans
+        self._implicit_map = None
+        return True
+
+    @contextmanager
+    def _staged(self):
+        """Publish declarations locally for UE rules. Used on a private document only."""
+        original = self._original
+        staged = self.save()
+        try:
+            yield
+            self.save()
+        except BaseException:
+            if staged:
+                # Compare with the staged version before restoring even comments
+                # and encoding. Never clobber a concurrent edit on lookup failure.
+                self._replace(original)
+            raise
+
+    def _replace(self, data):
         path = self.path
         tmp = None
         try:
@@ -325,7 +403,3 @@ class DraftDocument:
         finally:
             if tmp is not None:
                 tmp.unlink(missing_ok=True)
-        self._original, self._source = data, text
-        self._before, self._spans = parsed, spans
-        self._implicit_map = None
-        return True

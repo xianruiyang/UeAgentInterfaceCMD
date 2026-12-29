@@ -241,4 +241,4 @@ hardware-specific route has been implemented.
 
 Native operation details and capture-source parameters, including the exact
 `scene_camera.view_transform` vector encoding, remain in the
-[Plugin public contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/contracts/long_running_session_public_commands.md).
+[Plugin public contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/contracts/long_running_session_public_commands.md).

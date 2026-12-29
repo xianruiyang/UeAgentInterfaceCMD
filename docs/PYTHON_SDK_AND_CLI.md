@@ -105,17 +105,44 @@ if rows and all("entry" in r for r in rows):
 
 `w.open(package)` 打开已有资产，接受 `profile_id`，返回草稿目录字符串。新建时第二项和目录 `where.kind` 接受 UE 短类名、完整类路径、工厂显示名或 UE 提供的源名称。只使用完整且唯一的模板。传入空字典与省略可选输入效果相同，模板自身的输入和显式填写的零值、空值均保留。多候选时沿用查询返回的 `create` 和 `select`，勿猜测显示名。批量查询 `where.names` 在同一页共享创建菜单，精确命中优先，同名项保留。
 
-`w.addable(o,key,names,file=...)` 逐页按原序返回成员候选行，保留同名选项、缺项和未完成状态。单个字符串 key 表示一层。候选仍须根据上下文选定。
+`w.addable(o,key,names,file=...)` 逐页按原序返回成员候选行，单个字符串 key 表示一层。names 可混用名称和 `{"name":名称,"select":所选条件}`。同名时保留所选的 `into/entry` 模板，或把候选的名称和选择条件一起传回。普通名称查询可用带空格的菜单标题或去掉空格的拼写，忽略大小写。同一查询内，一个创建动作的多个原生名称只占一项。`uai.brief` 显示最接近输入的真实名称。一次批查若有多个输入指向同一位置、同一创建操作和相同模板内容，摘要会合并展示。合并时各行开头列出从零开始的原下标，`all` 表示整批。原始列表仍逐项按序返回。批量创建时将实例键列表和原始行用 `zip` 配对，交给 `d.add(row,实例键)`。不要把菜单名当作 `entry` 的键，同名项可能自动带数字后缀。原始行的 `query` 对应调用位置，`matched_name`（如有）仅用于显示。不同预设或不同对象继续分开。直接用 `d.add(row)` 或原样使用返回的 `create`，不从显示名反推写入值。`miss.options` 只供重新搜索，歧义项保留选择条件。路径、键和 `select` 仍使用实际返回值。选择已失效时该项返回 miss，同批其他项仍可用。模糊查使用 `c.asset.find(at=位置,want="addable",text=词,template=True)`。
 
-`w.check(result,save)` 返回成功的 payload。每次 `check/open/addable` 会提示冲突、警告和未查范围，`w.notices` 保留本次各页的完整提示。成功打开仍可能有合并冲突。摘要按同类冲突给出数量、示例路径和原列表下标范围，用 `w.notices[0]["issues"]` 等提示位置查看三方值。失败保留原 ServerCommandError，从异常的 result 核对提交状态。命令成功但回执写盘失败时勿重放。运行句柄及产物仍取自原 Result。
+蓝图组件优先用准确的菜单名。精确类名同时对应组件和资产预设时，自动选唯一无预设项。仍有歧义再从返回候选选择。
+
+材质表达式解析到唯一的已加载类时，候选行的 `inputs` 和 `outputs` 给出 UE 初始化后的引脚名。连线使用返回的名称。提示在 `entry` 之外，`d.add` 不会据此写入默认连线。Custom 初始为 `custom_inputs: []`。改过动态引脚、函数依赖未展开或出现 `pin_preview_error` 时，先保存草稿再按节点查 `w.rules`。遇到不匹配的引脚，按该方向的 `choices` 修正。
+
+`w.place(o, actors, file=...)` 用于向一个 Level 分片批量新增可摆放的 Actor。与 `w.addable(o,"actors",类名列表)` 共用插入地址。单层默认第一分片，多层时先查 `w.addable`，按 `miss.reason="select_owner"` 下的 `miss.choices[].at.file` 指定目标 `file`。手动新增时用 `d=c.draft(o,row)` 打开模板的目标文件。默认每个键是新实例名，已有对象可按下文选择更新模式。例子中的位置为世界厘米，旋转按 Pitch、Yaw、Roll 度数，缩放为倍率。每个可选字段独立，缺省不覆盖原生值。
+
+```python
+d = w.place(o, {"Fill": dict(type="PointLight", translation=[40, 0, 250],
+                             properties={"Intensity": 1800, "LightColor": [255,218,165,255]})})
+# 多个分片均已就绪后显式提交
+print(uai.brief(w.check(c.asset.apply([o]))))
+```
+
+公共反射属性的数值元组推荐直接写数组。也接受 `{"components":[...]}` 和完整的 `{"fields":{"R":255,"G":218,"B":165,"A":255}}` 等同型命名结构。分量顺序按类型取 XYZ(W)、Pitch/Yaw/Roll 或 RGBA，FColor 取 0 到 255 的整数，FLinearColor 用线性值。命名结构必须齐全，不能混写。这一规则用于公共属性值，K2 引脚默认文本、材质参数及变换各自的外层协议仍按实际规则填写。
+
+改已有对象用 `w.place(o, {"Lamp": {"properties":{"Intensity":2500}}, "Old":{"$delete":True}}, update=True)`。按本地键查当前地图的 actor_files，指定 file 只改该分片。沿用变换和属性写法，不填 type。未提交的新行沿用新增时的类和默认组件规则，同批按类查询一次。已导出的实例沿用实际字段和可编辑性。同名字段只在 UE 明确标注组件是否仅供编辑器使用时才按用途区分。普通写法优先匹配运行时对象，仍有多个时返回实际归属供选择。要指定辅助组件可直接写 `("组件名","字段名")`。先检查目标是否唯一，再保存变更文件，返回这些路径。后续保存失败会尝试按原字节恢复之前的文件，如有并发写入请重读冲突文件。省略键不删除。新建和修改都需要显式 `asset.apply`。
+
+同一份声明需反复增改时用 `paths=w.place(o, actors, update="merge")`。已有键仅更新提供的字段，type 可省，提供时须匹配 UE 模板的实际类。缺失键需提供 type 才新增。省略保留，删除依然需要显式 `{"$delete":True}`。与 update=True 一样返回本次改动的本地路径列表，空列表只说明这次没有新改动。重开后用当前键，尤其留意读回中的 key_changes。同键跨分片或多层目标不确定时指定 file。
+
+SDK 复用 `asset.find` 批查类模板。设置属性时每类先暂存一个真实声明，从该草稿的 Actor 和默认组件规则查字段及所属组。属性重名时用 `("组件名", "字段")` 或 `("", "字段")` 指定 Actor 本身。字段赋值沿用 HJSON 的 value 格式，数组、结构、对象路径不另作推断。只在本批内复用规则，返回已本地保存的 DraftDocument。查询或组稿失败会尝试恢复该分片原文，有并发修改时保留现场并提示重读合并。此调用不新建或切换地图，不提交 UE。复杂选项仍可用 `w.addable` 和 `d.add` 自行选模板。
+
+提交后的 `readback` 若有 `key_changes`，在对应的 `file` 和集合路径 `key` 下用 `keys` 一次映射草稿键到保存后的键。修改标题等操作可能触发这种变化。
+
+`w.check(result,save)` 返回成功的 payload。每次 `check/open/addable/rules/place` 会提示冲突、警告和未查范围，`w.notices` 保留本次各页的完整提示。成功打开仍可能有合并冲突。摘要按同类冲突给出数量、示例路径和原列表下标范围，用 `w.notices[0]["issues"]` 等提示位置查看三方值。失败保留原 ServerCommandError，从异常的 result 核对提交状态。命令成功但回执写盘失败时勿重放。运行句柄及产物仍取自原 Result。
 
 具名回执是目录下的 `uai.<名>.json`。同目录新脚本用 `w.read("bp")["draft"]` 取路径，`w.read("nodes")` 取整组候选行。要另存分页提示可用 `w.save("notes", w.notices)`。同名替换。旧回执只记录当时状态。
 
 若原生查询或编译器报告细分原因，`issues[].related` 保留去重后的相关对象名和具体消息。按 `at` 回到草稿，用这些信息定位需改的成员。原生对象名不一定是 HJSON 键。
 
+`w.rules(o, key, file=..., text=..., source=..., all_pages=False, save=...)` 沿用 `w.addable` 的文件和键路径，单路径执行一次 `asset.find(want="rules")`。传多条路径如 `w.rules(o,[["nodes",a],["nodes",b]],file=f,save="dirs")` 时，SDK 按序逐路径查询，返回同序列表，全部成功后写成一份回执。传 `[]` 仍然表示根。用 `uai.brief(rows)` 合看，字段目录按名称定位。
+
+当 `rule.properties` 给出分组的字段值而没有字段目录时，SDK 由本次结果补 `rule.fields[组]` 字段名列表，不另发请求。已有目录和原始字段不变，`uai.brief` 不重复列出同一目录。单项取 `rule`，集合按 `items` 读取，保留未查范围与 `next_page`。需要完整列表时可传 `all_pages=True`，沿同一查询的 `next_page` 逐页汇总原顺序的 `items`，多页额外字段按页保留在 `page_info`，有任意预览页则顶层也带 `preview=true`，单项与单页结构不变。按页取或复杂条件直接用 `asset.find`。新增内容在本地保存后再查动态字段。`uai.brief(q)` 对 `q=w.rules(...)` 的属性组列出字段和标量。结构体和已知内联对象仅展开下一层字段名，其余长串和非空复合值只列类型、长度。取具体值用 `q["rule"]["properties"][组][字段]["value"]`，无需重复查询。模块输入列表可先筛选再摘要。输入按可见性、可编辑性和来源分组，枚举显示 UE 键与含义。按实际 name 和候选键取值，不按摘要顺序写入。填值、比较或确认生效时读原值、编辑条件与来源，摘要不作为回填模板。
+
 ### 直接读改已定位的 HJSON
 
-已安装 `authoring` 依赖的本地 SDK 可用 `client.draft(opened, hit)` 接收一项查询结果、它的 `at`、新增模板的 `into` 或草稿内文件名。省略第二项时，传 `opened` 则读取该次打开的文件与选中位置，传草稿目录则读资产入口。与 `client.draft_file` 共用项目及路径校验。这里不发 UE 请求，不解析资产含义，也不会自动提交。
+已安装 `authoring` 依赖的本地 SDK 可用 `client.draft(opened, hit)` 接收一项查询结果、它的 `at`、新增模板的 `into` 或草稿内文件名。文件名也可写成 `file=...`，与 `client.draft_file` 一致。省略第二项时，传 `opened` 则读取该次打开的文件与选中位置，传草稿目录则读资产入口。与 `client.draft_file` 共用项目及路径校验。这里不发 UE 请求，不解析资产含义，也不会自动提交。
 
 预览也沿用相同入口。`c.draft(opened, preview="view")` 从 `asset.open` 的 `preview` 索引选择分组，`c.draft_file` 接受相同参数。单目标省略 `target`，多目标指定 `target="实际名称"`。可用 `c.draft(opened, opened.payload["preview"]).root` 查看目标与组。分组路径相对索引，SDK 不猜资产目录。按需打开预览窗口，修改各组并分别 `save()`，最后一次 `c.asset.apply([opened],scope="preview")`，不会提交内容草稿。
 
@@ -136,7 +163,7 @@ with uai.connect_project() as c:
 
 `doc.path` 指向真实文件，`doc.key` 是逐级键和数组下标，带点号的名字仍是单个键。`doc.value` 指向选中处，`doc.root` 是同一个文件的根。修改同一文件内的多处值应共用一个对象。只在需要编辑已有文件时使用此方法。候选声明的新文件用 `draft_file` 取得路径，写入返回的 `document`，再按实际键编辑。
 
-`doc.matches("名称一", "名称二")` 在已打开的当前文件中按键名或字符串值做不区分大小写的字面子串查询，返回 `[(键路径, 叶值), ...]`。任一词命中即可，容器键命中时包含其下叶值。可在同一次调用对照多处关联值。结果会反映尚未写回的本地编辑，不解析 UE 关系，也不跨文件或触发 UE 请求。跨文件定位、原生语义或未导出成员仍用 `asset.find`。
+`doc.matches("名称一", "名称二")` 在已打开的当前文件中按键名或字符串值做不区分大小写的字面子串查询，键名还可忽略空格，返回 `[(键路径, 叶值), ...]`。任一词命中即可，容器键命中时包含其下叶值。可在同一次调用对照多处关联值。结果会反映尚未写回的本地编辑，不解析 UE 关系，也不跨文件或触发 UE 请求。跨文件定位、原生语义或未导出成员仍用 `asset.find`。
 
 `save()` 仅写 HJSON，无差异返回 False。列表和元组都写成数组，读回为列表，不必舍入。改已有标量或等长数组元素时保留其他原文、注释、BOM 和换行，增加对象字段时只插入新成员。移除字典键、改变数组长度或替换类型可能重写该容器内部的格式和注释，需要逐字保留时用 `draft_file`。省略字段、显式删除和继承按服务端契约区分。重复键、所选位置不存在或写前发现文件已经变化时，先读回原文/最新草稿再合并，SDK 不代选、不覆盖已检测到的外部改动。保存后从 UE 返回的原生读回和重新打开的草稿核对结果，改名、移图或分片变化后应重新定位。
 
@@ -148,7 +175,7 @@ with uai.connect_project() as c:
 不隐式写盘、提交或查询。数组、多键模板及其他格式直接按原有领域格式编辑。
 
 - 分组属性可传 `properties={"组":{"字段":值}}`，只填指定的 `value`。不用这个参数表示 settings、槽位或非分组字段。
-- 字面引脚用 `values={"输入名":值}`。蓝图和材质统一用 `links={"输入名":("源节点键","输出名")}`。
+- 字面引脚用 `values={"输入名":值}`。模板明确标有 `struct<Vector2D>` 或 `struct<Vector>` 时，`d.add` 把对应的数值对或三元组写成 UE 所需的 `"(X=1,Y=2)"` 或 `"1,2,3"`。已知二维向量也可传 `"1,2"`。SDK 保留未知类型的原值。K2 数值结构可传数组或完整具名对象，如 `[1,2,3]`、`{"R":1,"G":0.08,"B":0.02,"A":1}`。`wildcard` 可同批连接上游并给另一输入赋值，插件按 UE 连线确定的实际类型转换。直接改 `inputs.<引脚>.value` 用法相同，重开读到 UE 的文本格式。蓝图和材质统一用 `links={"输入名":("源节点键","输出名")}`。
   材质只接受单来源，导出仍用单对象 `from:{node,pin}`，也可继续用 `single_links`。新增键在重开后可能变成原生语义键。
 
 ### 编辑 Input Action 草稿
@@ -169,7 +196,7 @@ with uai.connect_project() as client:
 
 本地配套 SDK 在已有的 `at` 和 `drafts` 参数中接受成功的打开回执或其 payload。需要单独预检时用 `client.asset.apply([opened], mode="check")`。已发行的旧 SDK 和 CLI 继续用 `draft = opened.payload["draft"]` 指向同一目录，CLI 直接传入实际路径和返回的地址。
 
-`at=opened` 查询整个草稿，`at=hit` 复用命中位置。指定分片时传 `at={"root": opened, "file": file, "key": keys}`。在 `asset.find` 中指定 key 并省略 file 时，打开回执或其 payload 沿用回执中的文件，草稿目录或资产包名则由 UE 选择该资产的入口文件。空数组选择文件根。同包多份草稿按返回的目录消歧。提交的 `drafts=[opened]` 仍以目录为单位。
+`at=opened` 查询整个草稿，`at=hit` 复用命中位置。指定分片时传 `at={"root": opened, "file": file, "key": keys}`。在 `asset.find` 中指定 key 并省略 file 时，打开回执或其 payload 沿用回执中的文件，草稿目录或资产包名则优先使用提供方对顶层集合声明的唯一文件，例如材质的 `nodes` 在图文件、蓝图的 `components` 在组件文件。未声明唯一归属时沿用入口查询，蓝图节点等多图位置先选图。空数组选择文件根。显式 file 优先，编辑用返回的 `at` 或 `into`。同包多份草稿按返回的目录消歧。提交的 `drafts=[opened]` 仍以目录为单位。
 
 实际写入后逐包查 `saved.payload.get("readback", [])`。蓝图、Control Rig、材质和 Niagara 提供 `row["result"].get("compile_status")`。`up_to_date` 与 `up_to_date_with_warnings` 分别表示受检范围通过、通过但有警告。缺字段、继承、无独立编译状态、仅检查和未改动都不能当作编译通过。使用 `scope="both"` 时先取 `payload["content"]`。
 
@@ -204,13 +231,17 @@ while page:
 
 蓝图、控件蓝图和动画蓝图的事件图可从本地草稿新增节点的 `["nodes",节点键,"outputs",输出名]` 查询 `want="addable"`。控件蓝图也支持本次新增的成员和点击等绑定事件，控件树与图表可同批提交。先 `d.save()` 即可，查询只预检同一份草稿。返回模板保留 `candidate_context`，连线仍使用 `links` 或目标输入的 `from`。背景菜单容忍未完成的连线，从具体引脚查询时图须能通过预检。
 
-`uai.brief(result)` 或 `uai.brief(result.payload)` 只在本地生成显示文本，不调用编辑器，不修改原始结果。可直接传 Result 以保留命令错误与诊断。批量模板按查询顺序展示名称、引脚、选择、未解决项与分页信息。输入后的 `*` 表示必须接线。保存摘要省略 `observed` 抽样，检查实际值时读取完整 `readback` 或重开草稿。不要把摘要当成写入数据。
+`uai.brief(d)` 接受 `c.draft` 返回的草稿，列出所选层前 12 项、子项数量和最多 8 个子键。长字符串和未列完的键标明省略，按需再查 `d.value` 或 `d.matches`。
+
+`uai.brief(result)` 或 `uai.brief(result.payload)` 只在本地生成显示文本，不调用编辑器，不修改原始结果。可直接传 Result 以保留命令错误与诊断。用 `uai.brief({"scene": result, "layout": d})` 可按标签合看多份 Result、DraftDocument 或规则回执，独立结果分别核对。批量模板按查询顺序展示名称、引脚、选择、未解决项与分页信息。输入后的 `*` 表示必须接线。模块输入混合列出时，不可见或不可编辑的纯模板按状态、条件列出原名。新增候选和模块输入规则都可用 `uai.brief(row)` 单独显示。输入规则按与列表相同的逻辑区分模板和读回值，不会把字段模板当作新增对象。实际存值、生效值与诊断仍展开。保存摘要省略 `observed` 抽样，检查实际值时读取完整 `readback` 或重开草稿。不要把摘要当成写入数据。
 
 PIE 截图摘要保留总览 `overview_index`、成功帧组的首图 `first_frame_index` 和记录到的一致原始尺寸 `size`。连续多组成功截图可合列显示，`common` 是共有字段，`capture_collection` 列出各行的列名。失败帧、漏帧和诊断单列。按 `result.payload["results"]` 各组 `overview.artifact_index` 和 `frames` 各帧的 `artifact_index` 取 `result.artifacts[i]`，不要把总览当原帧或假定索引连续。
 
-蓝图节点行的 `inputs`、`outputs` 描述模板上的引脚。出现在 `connect` 的输入须按接线规则赋值。`pins: inspect_after_creation` 提示依赖实际节点。按引脚拖出的候选使用当前图与连线，背景菜单支持在节点尚未填全时查询。失败优先核对 `payload.issues`，其中 `related` 在可判定时提示同图后续独立节点的选择、近似名或误写字面值的引脚。它不预测未创建节点的动态类型，也不替代提交时的原生校验。
+蓝图节点行的 `inputs`、`outputs` 描述模板上的引脚。自身成员用 `Get 成员名 (Self)` 查，核对输出名和类型。无后缀的同名项可能是其他对象的函数。出现在 `connect` 的输入须按接线规则赋值。`pins: inspect_after_creation` 提示依赖实际节点。按引脚拖出的候选使用当前图与连线，背景菜单支持在节点尚未填全时查询。失败优先核对 `payload.issues`，其中 `related` 在可判定时提示同图后续独立节点的选择、近似名或误写字面值的引脚。它不预测未创建节点的动态类型，也不替代提交时的原生校验。
 
 PCG 新节点合入 `graph.hjson` 并 `d.save()` 后，在 `["nodes",节点键]` 查询 `want="rules"`。返回 `rule.fields` 和常规引脚的名称、类型映射 `rule.inputs`、`rule.outputs`。追加方向键查含高级口的完整映射，追加引脚名查类型、是否必填和是否允许多连。引脚按当前草稿的设置预览，无需先提交节点。设置字段自身的规则可单独查询。材质图和材质函数仍以 `x`、`y` 读回布局，新增或移动也可写 `position: [x, y]`。
+
+Niagara 的渲染器以 `["emitters",实例名,"renderers",键]` 定位，独立发射器从 `renderers` 开始。在该行的 `properties` 下用 `w.rules` 查 `rule.fields`，按 UE 公开的可编辑直接对象引用设置 `properties.<组>.<字段>.value`。已有和新增渲染器用同一格式，新增保留菜单的 type。材质使用与渲染器兼容的对象路径。读取 `source="ue"` 核对已保存的属性，运行中还可能有参数覆盖材质。要改变粒子属性来源则查询 `bindings`，改 `bindings.<名>.from`。两种修改可在同次提交。
 
 Niagara 的阶段模块列表同样接受 `where.names`。在 `["stages",阶段键,"modules"]` 查询 `addable`，限定到该原生阶段可创建的脚本。用 `d.add(row)` 直接添加，必要时设置返回体的 `index` 和 `inputs`。同名脚本按 `choose` 的 `script` 消歧。对输入集合查询 `want="rules",source="ue"`，逐项核对来源、实际生效值和编辑条件，留意 `next_page`。单项查询保留完整绑定选项。`uai.brief` 汇总规则、原生诊断覆盖和提交状态，合并重复报错，完整的说明、绑定列表和诊断均在原回执中。可在 `content_graph.diagnostics` 里区分已观察、未覆盖和不适用的来源。
 
@@ -242,9 +273,9 @@ rows = observation.payload["sections"].get("properties", [])
 
 将现有地图的包路径传给 `client.asset.open(at=map_path)`。返回的 `level.hjson` 按原生关卡列出 Actor 文件，每个文件按 Actor 名称组织组件、挂接、变换和属性。读取需切换地图时，操作结束后恢复原来的编辑世界。
 
-做关卡摆放时，可用 `client.asset.open(at=map_path, profile_id="scene_editing")` 打开单独的精简草稿。它保留成员、挂接、变换、网格与材质覆盖、原生灯光亮度和衰减半径，以及 PostProcessVolume 的完整 Settings。碰撞、物理、其他灯光参数、PCG 和建模配方使用默认完整草稿。两种草稿可同时存在。查找、重开、重面检测和提交传所选的 `draft`，无需再次指定模式；省略的属性保留 UE 中的值。
+做关卡摆放时，可用 `client.asset.open(at=map_path, profile_id="scene_editing")` 打开单独的精简草稿。它保留成员、挂接、变换、网格与材质覆盖、原生灯光亮度、颜色和衰减半径，以及 PostProcessVolume 的完整 Settings。碰撞、物理、其他灯光参数、PCG 和建模配方使用默认完整草稿。两种草稿可同时存在。查找、重开、重面检测和提交传所选的 `draft`，无需再次指定模式；省略的属性保留 UE 中的值。
 
-连续操作时可直接从查询得到本地文件。下面假设已有地图和唯一匹配的 Actor。文件名可能来自分组内的另一个 Actor，选中对象的位置以 `key` 为准。
+连续操作时可直接从查询得到本地文件。下面假设已有地图和唯一匹配的 Actor。文件名可能来自分组内的另一个 Actor，选中对象的位置以 `key` 为准。批改时遍历所属层的 `actor_files`。从字典省略成员不会发出删除请求，重开也可能继续看到删减过的本地草稿。SDK 保存时会提示本地省略的对象行。明确移除 Actor 时写 `d.root["actors"][key] = {"$delete":True}`，再保存并提交。
 
 ```python
 with uai.connect_project() as client:
@@ -272,6 +303,25 @@ with uai.connect_project() as client:
 
 分区地图的 `level.hjson` 在 `state.data_layers` 下按 Data Layer Asset 对象路径保存 `initially_visible` 和 Runtime Data Layer 的 `initial_runtime_state`。用 `world.partition` 读 Actor 描述符当前的 `loaded` 与 `spatially_loaded`，用 `world.data_layers` 观察当前 Editor 可见性。临时切换可见性使用可关闭的 `data-layer-editor-state` 会话。HLOD 的计划与生成各有独立的 World Build 操作。
 
+### 单资产预览
+
+`w.preview(完整对象路径, timeout=45)` 将原生 `asset_editor`、预览索引和 `uai.video.capture` 放进同一个 `managed` 会话。只录现有画面时省略 `apply`。下面的字段以支持该配置的材质预览为例。
+
+```python
+with c.work().preview(object_path) as v:
+    v.apply(subject={"Shape": "Plane"},
+            view={"OrbitCamera": False, "Location": [150, 0, 0], "Rotation": [0, 180, 0]},
+            capture={"FrameCount": 36, "IntervalSeconds": 0.05})
+    movie = v.capture("tmp/angled.mp4")
+print(v.closed["cleanup_complete"])
+```
+
+`v.apply(target=..., 组名={字段:值})` 在窗口就绪后重新打开草稿，沿用 `c.draft(...,preview=...)` 定位。单个 `literal/selected/components/path` 按已有结构填值，其他复合值传完整字典。先解析整组，再本地保存，最后将当前草稿的整个预览范围提交一次，返回该次公开 payload。已有预览改动也属于这个范围，内容草稿不会一起提交。设置按引擎原有作用范围生效，关闭不会复原设置。`v.capture` 只采集，使用新路径并沿用原录制选项。
+
+离开 `with` 时关闭本次持有的会话并检查清理回执。用户已有窗口只借用，核对 `c.editor.open_assets()`。发生中断时检查 `v.handle.recovery_name` 和 `c.operation.pending()`，按实际状态恢复，勿重复打开。需要手动控制、接管或运行原生动作时仍可直接使用 `c.editor.session`。
+
+从本地 MP4 复核所有显示帧可用 `r=uai.video.review(movie,"tmp/grid.png")`。`r["pages"]` 和 `r["times"]` 分别给出分图路径和影片秒。用 `uai.video.review(movie,on_frame=show)` 将影片时间和 JPEG 字节交给本地显示端，按时间播放。测量原尺寸像素用 `on_rgb`。详见[视频操作](active/t44_capture_media_operation.md#local-mp4-and-comparison)。
+
 ### 截图与临时取景
 
 ```python
@@ -281,7 +331,7 @@ shot = uai.video.capture(c, "tmp/view.png", view={
 print(shot["path"], shot["size"])
 ```
 
-使用项目相对的新路径。PNG 返回实际路径、尺寸和采集信息，MP4 沿用序列参数。省略 `view` 沿用当前画面。关卡临时机位使用 `viewport.instance.list` 的 `capture_active` 视口，自动保存、设置和恢复状态。可用 `rotation_degrees=[pitch,yaw,roll]` 替代看向点，按需给 `game_view`、`view_mode`。详细状态、完整回执和手动恢复见[视口控制](active/t45_viewport_graph_control.md)。
+使用项目相对的新路径。PNG 返回实际路径、尺寸和采集信息。已恢复的单帧资产预览仅在打印时收起配置，`shot["capture"]` 和 JSON 保留完整结果。警告、失败或恢复异常按原样展示。MP4 沿用序列参数。省略 `view` 沿用当前画面。关卡临时机位使用 `viewport.instance.list` 的 `capture_active` 视口，自动保存、设置和恢复状态。可用 `rotation_degrees=[pitch,yaw,roll]` 替代看向点，按需给 `game_view`、`view_mode`。详细状态、完整回执和手动恢复见[视口控制](active/t45_viewport_graph_control.md)。
 
 ## 独立部署的 Connection TOML
 
@@ -343,7 +393,7 @@ else:
     print(result.payload)
 ```
 
-只需确认连接时，在 `with` 内调用 `ue.probe()`。`connection_state` 表示客户端本地状态。查用法时从 `result.payload["commands"]` 原样选名，保留点号和下划线。`execute` 使用完整指令名，例如 `query.command.search`，参数键为 `intent`。误传方法名时，唯一匹配的诊断只提供建议，不会代为执行。
+只需确认连接时，在 `with` 内调用 `ue.probe()`。`connection_state` 表示客户端本地状态。查当前地图用 `ue.world.summary()`，切换地图用 `ue.editor.session` 的关卡策略。完整的已登记同义词优先于分散词命中，搜索不执行操作。查用法时从 `result.payload["commands"]` 原样选名，保留点号和下划线。`execute` 使用完整指令名，例如 `query.command.search`，参数键为 `intent`。误传方法名时，唯一匹配的诊断只提供建议，不会代为执行。
 
 下列命名方法由 C++ 正式 manifest 生成。
 

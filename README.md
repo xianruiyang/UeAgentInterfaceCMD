@@ -1,16 +1,16 @@
 **English** · [简体中文](README.zh-CN.md)
 
-# UAI Python SDK and CLI · 0.8.0
+# UAI Python SDK and CLI · 0.9.0
 
 Query a running Unreal Editor, edit HJSON drafts and read back saved assets. Use `ueagentinterfacecmd` for a single request and `import uai` for a script that needs several results.
 
-**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.28/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.28/UAI-UE5.9.0-Win64-Source.zip) · [Choose an engine version](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.28/docs/UPGRADING.md)
+**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.29/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
 
-Use `client.work()` and `uai.brief()` to reuse local results and inspect details on demand. [Read the eight-task token benchmark](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.28/docs/benchmarks/2026-12-28.md)
+Use one work session to query field rules, place actors in a scene draft and inspect previews. [Eight worked examples and measured token use](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.29/docs/benchmarks/README.md)
 
 ## Connect to UE 5.9.0
 
-Start the [matching UAI 0.7.0 plugin](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/README.md) in the editor. From this repository's root, run these commands with Python 3.10 or later. Substitute your project path.
+Start the [matching UAI 0.8.0 plugin](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/README.md) in the editor. From this repository's root, run these commands with Python 3.10 or later. Substitute your project path.
 
 ```powershell
 python.exe .\tools\sdk_environment.py install
@@ -60,6 +60,6 @@ Use `work.read("settings")` for the saved data. Query the editor again to verify
 
 - `install --with-animation` includes NumPy and SciPy. Run `status` to see what is installed.
 - `uninstall` removes the environment and launcher owned by this installation.
-- Already using a virtual environment? Install from this directory with `python -m pip install ".[authoring]"`. The [release page](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.28) also provides a wheel. Install the `authoring` extra for HJSON and YAML support.
+- Already using a virtual environment? Install from this directory with `python -m pip install ".[authoring]"`. The [release page](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.29) also provides a wheel. Install the `authoring` extra for HJSON and YAML support.
 
 [Detailed SDK and CLI reference in Chinese](docs/PYTHON_SDK_AND_CLI.md) · [License](LICENSE)

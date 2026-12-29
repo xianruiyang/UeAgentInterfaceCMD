@@ -219,18 +219,18 @@ class Client(GeneratedClientBindingsMixin):
 
         return Work(self, directory)
 
-    def draft_file(self, opened, member=None, *, preview=None, target=None):
+    def draft_file(self, opened, member=None, *, file=None, preview=None, target=None):
         """Resolve a document, hit, template or indexed preview group to a local path."""
         from ..local_paths import draft_path
 
-        return draft_path(self, opened, member, preview=preview, target=target)
+        return draft_path(self, opened, member, file=file, preview=preview, target=target)
 
-    def draft(self, opened, member=None, *, preview=None, target=None):
+    def draft(self, opened, member=None, *, file=None, preview=None, target=None):
         """Read a local HJSON selection or preview group. save() edits the file only."""
         from ..draft import DraftDocument
         from ..local_paths import draft_location
 
-        return DraftDocument(*draft_location(self, opened, member, preview=preview, target=target),
+        return DraftDocument(*draft_location(self, opened, member, file=file, preview=preview, target=target),
                              locate=lambda into: draft_location(self, opened, into),
                              add_map=isinstance(member, dict) and isinstance(member.get("into"), dict)
                              and isinstance(member.get("entry"), dict) and len(member["entry"]) == 1)

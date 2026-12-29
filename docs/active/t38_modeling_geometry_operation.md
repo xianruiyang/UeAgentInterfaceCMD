@@ -35,7 +35,7 @@ for its blue-gray base, or use three linear RGB channels in `[0,1]`. Optional
 editing an existing grid otherwise retains its material and fixed ruler origin.
 Colors are saved per component, without creating a material asset for each object.
 The public Level HJSON component defaults also permit later color changes.
-See the plugin's [material and persistence contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t38_modeling_geometry_operation.md#bundled-metric-material).
+See the plugin's [material and persistence contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t38_modeling_geometry_operation.md#bundled-metric-material).
 
 The same namespace also exposes topology methods such as
 `client.mesh.topology_mirror(...)`. The generic form uses the same generated

@@ -2,7 +2,9 @@
 
 When the command is unknown, use positive-keyword `client.query.command_search(...)`,
 then `client.query.command_usage([...])` for the selected exact command IDs.
-Use the public asset draft for full or scene-focused editing.
+Use the public asset draft for full or scene-focused editing. The scene profile
+exposes Intensity and LightColor on light components, and AttenuationRadius on
+local lights. Other light-specific settings require a full draft.
 
 ```python
 opened = client.asset.open(at=target, profile_id="scene_editing")
@@ -28,7 +30,7 @@ The SDK returns the completed scene query in `world.scene_context`. Use
 `client.execute_exact("world.scene_context", params)` for explicit observation
 or cancellation of a deferred query.
 
-Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
+Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
 
 For a proposed placement in the current editor map, pass the selected draft directory as `input.workspace_root` to either scene query. An explicit region limits the analysis. An `exists` result can stop at the first observed overlap. If the draft or its relevant native inputs change, query it again for current evidence.
 
@@ -122,7 +124,7 @@ for another projection/page; `object_ref` filters one exact object. Each of obje
 facts, surface totals and coverage has its own count and `has_more` indication.
 Names are navigation data, not a statement of narrative purpose. Geometry facts
 are not pass/fail design judgments or proof of visible Z-fighting. See
-[the native contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t26_level_world_domain.md#scene-context-and-geometry-analysis)
+[the native contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t26_level_world_domain.md#scene-context-and-geometry-analysis)
 for representations, ratios, unsupported cases and resource bounds.
 
 Completed geometry snapshots retain their materialized facts, totals, coverage
@@ -491,7 +493,7 @@ For a reversible transition, keep the old Actor/component rows. Select the actua
 replaced instances, including their old dedicated collision and auxiliary
 presentation, while preserving other regions and shared gameplay. Capture their
 public identities and original values in the existing layout/replacement record.
-Do not reduce the full `actors` map to a selected subset: omission requests removal.
+Keep the complete `actors` map for later edits. Omitting an Actor from an `asset.apply` draft leaves its UE instance in place, but the omitted row can remain absent from that local draft.
 
 Export with `profile_id="llm_authoring"` using the workspace call above. The
 optional `scene_editing` profile supports display edits, but excludes the collision
@@ -564,10 +566,10 @@ navigation rebuilds, loading performance or cook exclusion. No PIE was started.
 
 ## Composing new parts and retiring old Actors
 
-For permanent removal, in the original workspace's `actors` map, add the new candidate rows and delete
-only the exact keys of Actors being retired. Keep every unrelated captured row;
-replacing the map with a short selection would request deletion of the omitted
-Actors. Do not hand-write `operation`, internal GUIDs, or hidden manifest entries.
+For permanent removal with `asset.apply`, add the new candidate rows and set the exact
+retired entries to `{"$delete": true}` in their original `actors` maps. Preserve the other
+rows. The server interprets the marker as a deletion request. Omitting a key from the
+draft alone sends no such request. Do not hand-write `operation`, internal GUIDs, or hidden manifest entries.
 Removing a Component file/directory is not a public Component deletion method.
 For retained, recoverable old-stage instances, keep those rows and use the stage
 retirement procedure above instead of deletion.
@@ -601,7 +603,7 @@ uncertain import is not an instruction to replay the whole replacement.
 New Actors do not inherit old identities or incoming references. A folder-scope purge is useful
 only when that complete folder scope is intended; it is not required for an exact
 keyed Actor replacement. Same-workspace transaction behavior and remaining
-boundaries are defined in [Plugin T26](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.28/docs/active/t26_level_world_domain.md#replacement-through-the-existing-workspace).
+boundaries are defined in [Plugin T26](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t26_level_world_domain.md#replacement-through-the-existing-workspace).
 
 Use `workspace.import_changes()` for that same directory. Target identity, revision,
 apply evidence and independent readback remain service-owned; the caller consumes

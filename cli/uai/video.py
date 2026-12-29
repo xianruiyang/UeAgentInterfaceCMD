@@ -41,6 +41,166 @@ def probe(source):
                            Path(source).resolve(strict=True)))
 
 
+class _Review(dict):
+    """Keep the full timeline accessible without printing every timestamp."""
+
+    def __repr__(self):
+        short = {k: v for k, v in self.items() if k != "times"}
+        if len(self.get("pages", ())) > 1:
+            short.pop("pages")
+            short.update(page_count=len(self["pages"]), first_page=self["pages"][0])
+        return dict.__repr__(short)
+
+
+def review(source, sheet=None, *, width=160, layout=(6, 5), on_rgb=None,
+           on_frame=None, crop=None):
+    """Read a finished local clip in display order. No rate conversion or UE calls.
+
+    Accept a path or a capture/encode result. Optional PNG pages contain every
+    frame, in row-major order. on_frame(seconds, jpeg) streams one preview
+    per display timestamp. Pages and previews use crop=(x,y,w,h) then width.
+    on_rgb(seconds, rgb) receives the original uncropped uint8 image (only
+    this callback needs NumPy, in a separate pass if using both). Use the sample
+    clock from capture/encode instead when measuring engine or game time.
+    """
+    shot = source if isinstance(source, dict) else {}
+    if isinstance(source, dict):
+        source = source["path"]
+    source = Path(source).resolve(strict=True)
+    info = json.loads(_run("ffprobe", "-v", "error", "-select_streams", "v:0",
+                           "-show_entries", "frame=width,height,best_effort_timestamp_time",
+                           "-of", "json", source)).get("frames", [])
+    if not info or any("best_effort_timestamp_time" not in f for f in info):
+        raise ValueError("Expected video frames with presentation times")
+    w, h = info[0]["width"], info[0]["height"]
+    if any((f["width"], f["height"]) != (w, h) for f in info):
+        raise ValueError("Split changes of coded frame dimensions into separate clips")
+    times = tuple(float(f["best_effort_timestamp_time"]) for f in info)
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    if min(gaps, default=0) < 0:
+        raise ValueError("Video frames are not in presentation order")
+    result = _Review(frames=len(times), size=(w, h), first=times[0], last=times[-1],
+                     max_gap=max(gaps, default=0), times=times)
+    for key in ("status", "missed_frames", "failed_frames", "duplicates", "diagnostics"):
+        if key in shot:
+            result[key] = shot[key]
+    args = ["-nostdin", "-xerror", "-v", "error", "-n", "-noautorotate", "-i", source]
+    if crop is not None:
+        _check_crop(crop, w, h, 0)
+    if sheet is None and on_frame is None:
+        if on_rgb is not None:
+            _decode_review(args, times, w, h, on_rgb)
+        return result
+    if type(width) is not int or width < 1:
+        raise ValueError("Choose a positive preview width in pixels")
+    scale = min(crop[2] if crop is not None else w, width)
+    preview = _crop(crop) + f"scale={scale}:-1:flags=area,setsar=1"
+
+    def render(outputs):
+        if on_rgb is not None:
+            _decode_review(outputs, times, w, h, on_rgb)
+        if on_frame is not None:
+            # The RGB pass, if requested, already wrote any sheet pages.
+            _decode_review(args if on_rgb is not None else outputs, times, w, h, on_frame, preview)
+        elif on_rgb is None:
+            _run("ffmpeg", *outputs)
+
+    if sheet is None:
+        render(args)
+        return result
+    path = Path(sheet).absolute()
+    cols, rows = layout
+    if path.suffix.lower() != ".png" or any(type(v) is not int or v < 1 for v in (cols, rows)):
+        raise ValueError("Choose a new PNG, a positive width and layout=(columns, rows)")
+    per_page = cols * rows
+    pages = _sheet_paths(path, len(times), per_page)
+    grid = f"{preview},format=rgb24,tile={cols}x{rows}:padding=2:color=0x15171a"
+    with _staging(path) as work:
+        render([*args, "-map", "0:v:0", "-vf", grid, "-fps_mode", "passthrough", "-threads", "1",
+                "-start_number", "1", work / "page-%d.png"])
+        files = [work / f"page-{i+1}.png" for i in range(len(pages))]
+        if not all(p.is_file() and p.stat().st_size for p in files) or (work / f"page-{len(files)+1}.png").exists():
+            raise RuntimeError("Review page count differs from the clip timeline")
+        for staged, page in zip(files, pages):
+            _publish(staged, page)
+    result.update(pages=[str(p) for p in pages], layout=(cols, rows))
+    return result
+
+
+def _jpeg_parts(pipe):
+    # FFmpeg's multipart muxer supplies packet sizes. Searching for a JPEG
+    # end marker would also match embedded thumbnails and metadata.
+    boundary = pipe.readline()
+    if not boundary.startswith(b"--"):
+        return
+    while True:
+        size = None
+        for line in iter(pipe.readline, b""):
+            if not line.strip():
+                break
+            key, _, value = line.partition(b":")
+            if key.lower() == b"content-length":
+                size = int(value)
+        if size is None:
+            return
+        if size <= 0:
+            raise RuntimeError("Invalid preview JPEG size")
+        data = pipe.read(size)
+        if len(data) != size or pipe.readline().strip() or pipe.readline() != boundary:
+            raise RuntimeError("Incomplete preview JPEG stream")
+        yield data
+
+
+def _decode_review(args, times, width, height, callback, preview=None):
+    import tempfile
+
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        raise FileNotFoundError("Install ffmpeg on PATH for local MP4 review")
+    command = [exe, *map(str, args), "-map", "0:v:0", "-fps_mode", "passthrough", "-threads", "1"]
+    if preview is None:
+        import numpy as np
+        size = width * height * 3
+
+        def frames(pipe):
+            while True:
+                buf = pipe.read(size)
+                if not buf:
+                    break
+                if len(buf) != size:
+                    raise RuntimeError("Incomplete decoded RGB frame")
+                yield np.frombuffer(buf, dtype=np.uint8).reshape(height, width, 3)
+
+        command += ["-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
+    else:
+        frames = _jpeg_parts
+        # JPEGs have no clock. Give the encoder distinct ordinals even if
+        # VFR display times would round to the same nominal frame number.
+        # Callbacks use the original presentation times from ffprobe.
+        command += ["-vf", preview + ",settb=1/1000,setpts=N", "-enc_time_base", "1:1000",
+                    "-c:v", "mjpeg", "-q:v", "3", "-pix_fmt", "yuvj444p",
+                    "-f", "mpjpeg", "pipe:1"]
+    with tempfile.TemporaryFile() as error, subprocess.Popen(
+            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=error,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as proc:
+        try:
+            packets = frames(proc.stdout)
+            for i, t in enumerate(times):
+                frame = next(packets, None)
+                if frame is None:
+                    error.seek(0)
+                    raise RuntimeError(f"Missing decoded frame {i}: {error.read()[-2000:].decode('utf-8', 'replace')}")
+                callback(t, frame)
+            if next(packets, None) is not None:
+                raise RuntimeError("More decoded frames than timestamps")
+            if proc.wait():
+                error.seek(0)
+                raise RuntimeError(f"ffmpeg failed: {error.read()[-2000:].decode('utf-8', 'replace')}")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
 def transitions(source, *, limit=6, duration=None):
     """Rank picture changes for visual review. Decode in presentation order without rate conversion."""
     end = [] if duration is None else ["-t", str(_seconds(duration))]
@@ -367,6 +527,16 @@ def _sheet_input(receipt, collection, crop, images, names, issues):
                                missed_frames=missed, failed_frames=failed))
 
 
+def _sheet_paths(path, count, per_page):
+    pages = [path if not i else path.with_name(f"{path.stem}-{i+1}.png")
+             for i in range(math.ceil(count / per_page))]
+    for page in pages:
+        if page.exists():
+            raise FileExistsError(page)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return pages
+
+
 def _sheets(receipt, destination, collection, crop):
     # A capture's artifact index is local to its result, even if several runs
     # use the same collection names. Resolve handles before combining pages.
@@ -388,12 +558,7 @@ def _sheets(receipt, destination, collection, crop):
         native_cols = max(1, (_SHEET_WIDTH + 4) // (crop[2] + 4))
         native_rows = max(1, (_SHEET_HEIGHT + 4) // (crop[3] + 4))
         per_page = min(per_page, native_cols * native_rows)
-    pages = [path if not i else path.with_name(f"{path.stem}-{i+1}.png")
-             for i in range(math.ceil(len(images) / per_page))]
-    for page in pages:
-        if page.exists():
-            raise FileExistsError(page)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    pages = _sheet_paths(path, len(images), per_page)
     with _staging(path) as work:
         for i, page in enumerate(pages):
             _sheet_page(images[per_page*i:per_page*(i+1)], work / page.name, crop, native_cols)
@@ -613,6 +778,14 @@ def _temporary_view(client, view):
         _verified_view(client.viewport.state_restore(ref, input={"snapshot": snapshot}, context={}), "restore")
 
 
+class _StillCapture(dict):
+    """Print a short view. Field access and JSON retain the full response."""
+
+    def __repr__(self):
+        from ._brief import _preview_still_view
+        return dict.__repr__(_preview_still_view(self))
+
+
 def capture(client, destination, *, subject_ref=_VIEW, policy_id=None, parameters=None,
             audio_seconds=None, submix=_MASTER, speed=1.0, crop=None, timeout=None, on_frame=None,
             view=None):
@@ -666,7 +839,7 @@ def capture(client, destination, *, subject_ref=_VIEW, policy_id=None, parameter
                           "capture", "cleanup_complete", "lifecycle_status", "retry_safe"} else summary)
         if receipt.diagnostics:
             result["diagnostics"] = receipt.diagnostics
-        return result
+        return _StillCapture(result)
     return _encode_frames(receipt, data, path, audio, speed, crop, on_frame=on_frame)
 
 
