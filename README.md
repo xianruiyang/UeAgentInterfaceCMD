@@ -1,12 +1,14 @@
 **English** · [简体中文](README.zh-CN.md)
 
-# UAI · SDK and CLI for editing Unreal assets with HJSON
+# <img src="https://raw.githubusercontent.com/xianruiyang/UeAgentInterfacePak/main/docs/images/uai-mark.svg" alt="" width="42" height="42" align="middle"> UAI · SDK and CLI for HJSON editing
 
 Open a local HJSON draft, look up the fields, nodes or creation templates you need, then submit related changes together. Blueprints, materials, effects and levels share that workflow. An AI agent can keep the complete draft and query results on disk and bring only relevant entries into context.
 
-> Compared with the official UE 5.9 MCP, **UAI used 32.24% fewer tokens on eight independent tasks and 35.64% fewer in a continuous session**, including all cached input. [Results and method](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.md#costs)
-
 **[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
+
+[![UAI used 32.24% fewer tokens across eight independent tasks and 35.64% fewer in sequence than the official UE 5.9 MCP, including all cached input](https://raw.githubusercontent.com/xianruiyang/UeAgentInterfacePak/main/docs/benchmarks/token-savings.svg)](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.md#costs)
+
+[Showcase](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/README.md#showcase) · [Eight tasks and test method](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.md#costs)
 
 This repository provides the **Python SDK and CLI 0.9.0**. Use `ueagentinterfacecmd` for a single request or `import uai` to reuse results and batch edits in a script.
 
