@@ -1,12 +1,14 @@
 [English](README.md) · **简体中文**
 
-# UAI Python SDK 与命令行工具 · 0.9.0
+# UAI · 用 SDK 和命令行编辑 UE 的 HJSON 草稿
 
-连接正在运行的 Unreal Editor，查询内容、编辑 HJSON 草稿并读回保存结果。单次查询可用 `ueagentinterfacecmd`，需要多步操作时用 `import uai` 编写脚本。
+从 UE 打开本地 HJSON 草稿，按需查找字段、节点和创建模板，再把一组修改交回编辑器。蓝图、材质、特效和关卡共用这套编辑流程。模型可以在本地保留整份草稿和查询结果，只把需要判断的部分放进上下文。
+
+> 在 UE 5.9 八题实测中，与官方 MCP 相比，**UAI 独立完成八题合计少用 32.24% Token，连续完成八题少用 35.64%**，含全部缓存输入。[逐题结果与测试方法](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.zh-CN.md#costs)
 
 **[安装编辑器插件和 SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.zh-CN.md)** · [完整源码包](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
 
-同一个工作会话中可按需查询字段规则、向场景草稿放置对象并查看预览。[八题测试方法与用量](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.zh-CN.md)
+本仓库提供 **Python SDK 和命令行工具 0.9.0**。单次查询可用 `ueagentinterfacecmd`，需要复用结果或批量修改时可用 `import uai`。
 
 ## 连接 UE 5.9.0
 

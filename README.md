@@ -1,12 +1,14 @@
 **English** · [简体中文](README.zh-CN.md)
 
-# UAI Python SDK and CLI · 0.9.0
+# UAI · SDK and CLI for editing Unreal assets with HJSON
 
-Query a running Unreal Editor, edit HJSON drafts and read back saved assets. Use `ueagentinterfacecmd` for a single request and `import uai` for a script that needs several results.
+Open a local HJSON draft, look up the fields, nodes or creation templates you need, then submit related changes together. Blueprints, materials, effects and levels share that workflow. An AI agent can keep the complete draft and query results on disk and bring only relevant entries into context.
+
+> Compared with the official UE 5.9 MCP, **UAI used 32.24% fewer tokens on eight independent tasks and 35.64% fewer in a continuous session**, including all cached input. [Results and method](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.md#costs)
 
 **[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
 
-Use one work session to query field rules, place actors in a scene draft and inspect previews. [Eight benchmark tasks and token use](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.md)
+This repository provides the **Python SDK and CLI 0.9.0**. Use `ueagentinterfacecmd` for a single request or `import uai` to reuse results and batch edits in a script.
 
 ## Connect to UE 5.9.0
 
