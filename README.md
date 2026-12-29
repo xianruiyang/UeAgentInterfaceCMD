@@ -4,9 +4,9 @@
 
 Query a running Unreal Editor, edit HJSON drafts and read back saved assets. Use `ueagentinterfacecmd` for a single request and `import uai` for a script that needs several results.
 
-**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.29/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
+**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
 
-Use one work session to query field rules, place actors in a scene draft and inspect previews. [Eight worked examples and measured token use](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.29/docs/benchmarks/README.md)
+Use one work session to query field rules, place actors in a scene draft and inspect previews. [Eight benchmark tasks and token use](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.md)
 
 ## Connect to UE 5.9.0
 

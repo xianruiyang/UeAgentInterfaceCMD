@@ -4,9 +4,9 @@
 
 连接正在运行的 Unreal Editor，查询内容、编辑 HJSON 草稿并读回保存结果。单次查询可用 `ueagentinterfacecmd`，需要多步操作时用 `import uai` 编写脚本。
 
-**[安装编辑器插件和 SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.29/docs/INSTALL.zh-CN.md)** · [完整源码包](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
+**[安装编辑器插件和 SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.zh-CN.md)** · [完整源码包](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
 
-同一个工作会话中可按需查询字段规则、向场景草稿放置对象并查看预览。 [八题实测与成品](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.29/docs/benchmarks/README.zh-CN.md)
+同一个工作会话中可按需查询字段规则、向场景草稿放置对象并查看预览。[八题测试方法与用量](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/README.zh-CN.md)
 
 ## 连接 UE 5.9.0
 
