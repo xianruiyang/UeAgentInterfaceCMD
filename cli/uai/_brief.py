@@ -757,7 +757,7 @@ def brief(value: Result | Mapping | list | DraftDocument) -> str:
         rows = []
         for item in data["results"]:
             if item.get("type") == "capture_collection":
-                row = {k: v for k, v in item.items() if k not in ("frames", "overview", "gaps")}
+                row = {k: v for k, v in item.items() if k not in ("frames", "overview", "gaps", "chunks", "terminal_frame")}
                 row.update(_capture_fields(item))
                 row["failed"] = [f for f in item.get("frames", []) if f.get("status") != "succeeded"]
             elif item.get("type") == "property_get" and item.get("status") == "succeeded":

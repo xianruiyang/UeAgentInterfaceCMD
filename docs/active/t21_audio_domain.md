@@ -1,8 +1,10 @@
 # T21 Audio SDK Projection
 
-Use the default generated `client.audio.graph_candidates(...)` method and the
-shared `workspace = client.content_graph.export_workspace(...)` handle,
-then edit its ordinary HJSON files and call `workspace.import_changes()`. For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery). This tutorial does not maintain a task-specific helper or second command
+Use `client.asset.open` for the asset and `client.asset.find` for the graph.
+For native node discovery, `client.audio.graph_candidates(...)` reads the target
+schema. Edit and save the HJSON file, then call `client.asset.apply([opened])`.
+
+For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery). This tutorial does not maintain a task-specific helper or second command
 catalog.
 
 The SDK contains no HTTP route, Unreal business rule, retry, target classifier,
@@ -37,7 +39,7 @@ re-enumerates the target context and fails closed on ambiguity.
 
 Put that selector inside the exported graph's `candidate` object, retaining the
 ordinary graph-local node keys and structure described in the
-[Audio HJSON contract](../../../Plugins/UeAgentInterface/docs/active/t21_audio_domain.md).
+[Audio HJSON contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/docs/active/t21_audio_domain.md).
 
 Placement and optional known assertions remain outside `candidate`; the server
 generates any native identity and resolves class/version immediately before
@@ -60,7 +62,7 @@ submix-chain target slots are rebound with their enabled state, preserving
 non-target instances. Replacement and failure recovery reset target transient
 DSP history; dynamic overrides, fading old chains, and non-enumerable external
 instances are outside that restoration contract. See the
-[server audio contract](../../../Plugins/UeAgentInterface/docs/active/t21_audio_domain.md)
+[server audio contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/docs/active/t21_audio_domain.md)
 for the exact lifecycle boundary.
 
 SoundCue and MetaSound names results include a structured `diagnostics` warning

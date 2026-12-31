@@ -1,14 +1,16 @@
 # Animation Blueprint commands through the default SDK
 
 For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
-The normal SDK methods are:
+Open the Animation Blueprint with `client.asset.open`, locate the graph with
+`client.asset.find` and submit edited HJSON with `client.asset.apply`.
+Use the separate factory when creating an Animation Layer Interface.
 
 ```python
 client.animation.anim_blueprint_layer_interface_asset_create(...)
-client.content_graph.import_inline(...)
-workspace = client.content_graph.export_workspace(...)
-workspace.import_changes()
 ```
+
+For an explicit external document see [external input](t60_hjson_external_input_domain.md).
+An existing full workspace keeps its own `import_changes()` handle.
 
 The exact CLI is ueagentinterfacecmd exec <command-name>
  --params-json <json-object>. No

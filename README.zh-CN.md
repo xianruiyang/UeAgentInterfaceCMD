@@ -4,7 +4,7 @@
 
 从 UE 打开本地 HJSON 草稿，按需查找字段、节点和创建模板，再把一组修改交回编辑器。蓝图、材质、特效和关卡共用这套编辑流程。模型可以在本地保留整份草稿和查询结果，只把需要判断的部分放进上下文。
 
-**[安装编辑器插件和 SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.zh-CN.md)** · [完整源码包](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
+**[安装编辑器插件和 SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.zh-CN.md)** · [完整源码包](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.31/UAI-UE5.9.0-Win64-Source.zip)
 
 ## 与 UE 5.9 官方 MCP 相比，UAI 省了多少 Token？
 
@@ -16,11 +16,17 @@
 
 [双开门](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/01-door.zh-CN.md) · [太极材质](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/02-material.zh-CN.md) · [技能树](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/03-ui.zh-CN.md) · [Niagara](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/04-niagara.zh-CN.md) · [PCG](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/05-pcg.zh-CN.md) · [骑士连击](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/06-knight.zh-CN.md) · [关卡白盒](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/07-whitebox.zh-CN.md) · [远程敌人](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/08-enemy.zh-CN.md)
 
-本仓库提供 **Python SDK 和命令行工具 0.9.0**。单次查询可用 `ueagentinterfacecmd`，需要复用结果或批量修改时可用 `import uai`。
+本仓库提供 **Python SDK 和命令行工具 0.10.0**。单次查询可用 `ueagentinterfacecmd`，需要复用结果或批量修改时可用 `import uai`。
+
+## 试玩与调试
+
+通过 [`client.pie`](docs/active/pie_flows.md) 在后台启动编辑器内试玩。模型根据玩家画面和按需开启的游戏声决定下一步操作。只需检查运行值时，使用 `session.run(steps)` 即可，无需采集图像和声音。
+
+[看裂谷学院试玩](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.31/README.zh-CN.md#playtesting) · [看骨骼动画](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.31/README.zh-CN.md#animation) · [v2026.12.31 更新说明](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.31/docs/releases/2026-12-31.zh-CN.md)
 
 ## 连接 UE 5.9.0
 
-在编辑器中启动配套的 [UAI 0.8.0 插件](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/README.zh-CN.md)。使用 Python 3.10 或更高版本，在本仓库根目录执行以下命令。把示例路径换成你的项目。
+在编辑器中启动配套的 [UAI 0.9.0 插件](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/README.zh-CN.md)。使用 Python 3.10 或更高版本，在本仓库根目录执行以下命令。把示例路径换成你的项目。
 
 ```powershell
 python.exe .\tools\sdk_environment.py install
@@ -70,6 +76,6 @@ with uai.connect_project() as ue:
 
 - `install --with-animation` 同时安装 NumPy 和 SciPy。用 `status` 查看安装情况。
 - `uninstall` 移除本次安装管理的环境和启动器。
-- 已有虚拟环境时，在本目录执行 `python -m pip install ".[authoring]"`。也可下载[发行页](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.29)的 wheel，安装时选择 `authoring` 以支持 HJSON 和 YAML。
+- 已有虚拟环境时，在本目录执行 `python -m pip install ".[authoring]"`。也可下载[发行页](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.31)的 wheel，安装时选择 `authoring` 以支持 HJSON 和 YAML。
 
 [SDK 与 CLI 详细参考](docs/PYTHON_SDK_AND_CLI.md) · [许可证](LICENSE)

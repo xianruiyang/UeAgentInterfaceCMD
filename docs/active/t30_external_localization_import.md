@@ -8,6 +8,15 @@ Discovery does not execute the selected business command.
 
 ## HJSON
 
+Open a StringTable asset by package with `client.asset.open`, use
+`client.asset.find` to locate entries and metadata, and submit the edited
+draft with `client.asset.apply`.
+
+### Project localization settings and existing full workspaces
+
+The example below uses an existing full workspace. For project settings, use
+the settings object described below with the same explicit helper.
+
 ~~~python
 import uai
 
@@ -18,6 +27,7 @@ with uai.connect_project() as client:
         target,
         name="localization_ui",
     )
+    workspace.result.raise_for_error()
     # Edit only files below workspace.path.
     result = workspace.import_changes()
 ~~~
@@ -56,7 +66,7 @@ entry needs a string source and may include string metadata. Initialization and 
 editing share the same entry semantics. Do not provide revision or authorization fields. After a
 successful initialization, freshly export the target for further edits.
 
-Export uses `client.content_graph.export_workspace(target, name=...,
+Explicit workspace export uses `client.content_graph.export_workspace(target, name=...,
 profile_id="llm_authoring")`. Read-only diff/validate/query/report uses
 client.content_graph.compound(target, input={"localization_capability":"...",
 "parameters":{...}}).

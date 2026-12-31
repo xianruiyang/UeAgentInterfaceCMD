@@ -1,7 +1,13 @@
 # Rig/spatial commands through the default SDK
 
 For unknown command names or parameter shapes, follow [public command discovery](../PYTHON_SDK_AND_CLI.md#command-discovery).
-The normal SDK methods are:
+For persistent IK definitions, retarget definitions and poses, skeleton preview
+meshes or sockets, start with `client.asset.open` and inspect the writable fields
+with `client.asset.find`. Submit the edited draft with `client.asset.apply`.
+If a field is absent, check the asset's current support. The five older update
+commands are dormant and have no generated `client.rig` methods.
+
+Use these methods for probes, live subjects, baking, retarget generation and alignment.
 
 ```python
 client.animation.ik_probe_candidate_apply(...)
@@ -10,13 +16,8 @@ client.animation.subject_pose_update(...)
 client.rig.control_bake_context(...)
 client.rig.control_bake_animation(...)
 client.rig.control_bake_controls(...)
-client.rig.ik_definition_update(...)
 client.rig.retarget_assets_generate(...)
-client.rig.retarget_definition_update(...)
 client.rig.retarget_pose_auto_align(...)
-client.rig.retarget_pose_update(...)
-client.rig.skeleton_preview_mesh_bind(...)
-client.rig.skeleton_socket_update(...)
 ```
 
 The exact CLI uses ueagentinterfacecmd with the current command name and one JSON

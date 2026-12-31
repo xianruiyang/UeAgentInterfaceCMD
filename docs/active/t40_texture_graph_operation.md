@@ -32,11 +32,9 @@ unknown state requires reconciliation rather than replay.
 
 ## Public SDK and CLI
 
-For an existing TextureGraph, obtain
-`workspace = client.content_graph.export_workspace(...)`, edit its ordinary
-HJSON files and call `workspace.import_changes()`. Discover current command
-arguments through command usage. Edit the ordinary HJSON
-graph files. Native scalar, integer, Boolean, string, color and vector inputs expose
+Open an existing TextureGraph with `client.asset.open` and use `client.asset.find`
+to locate nodes and pins. Edit the graph files and use `client.asset.apply`
+to submit the draft. Native scalar, integer, Boolean, string, color and vector inputs expose
 their compact value, including inputs that are not graph parameters. Input parameters
 also expose aliases when no compact native value is available. Connections refer to
 the exported readable node and pin names. Import the same directory and

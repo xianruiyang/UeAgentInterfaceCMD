@@ -1,8 +1,8 @@
 # Python SDK 与 CLI
 
-`UeAgentInterfaceCMD` 对调用方只暴露远程调用能力。Python 不实现 UE 业务、
-HJSON、Planning、State、Verification 或领域规则；这些语义由 C++ UAI 服务端
-唯一拥有。
+`UeAgentInterfaceCMD` 提供公开的 `uai` SDK 和薄 CLI。SDK 可以管理定位结果、按命中项打开本地 HJSON、编辑并保存草稿。草稿写盘后，UE 资产尚未改变。通过 `asset.apply` 提交时，C++ 插件负责解释资产字段、校验引用、调用 UE 并返回实际写入和读回结果。
+
+从[安装与导入](#安装与导入)开始。查指令看[命令发现](#command-discovery)。需要完整工作区或导入外部文件时看[外部输入](active/t60_hjson_external_input_domain.md)。
 
 结果中的 `warnings` 保留服务端观察诊断，普通结果、operation 结果及声明式精简结果均透传。
 一致性警告不改变 `ok`，也不触发 `raise_for_error()`；输入错误和真实执行失败仍使用错误合同。
@@ -235,7 +235,9 @@ while page:
 
 `uai.brief(result)` 或 `uai.brief(result.payload)` 只在本地生成显示文本，不调用编辑器，不修改原始结果。可直接传 Result 以保留命令错误与诊断。用 `uai.brief({"scene": result, "layout": d})` 可按标签合看多份 Result、DraftDocument 或规则回执，独立结果分别核对。批量模板按查询顺序展示名称、引脚、选择、未解决项与分页信息。输入后的 `*` 表示必须接线。模块输入混合列出时，不可见或不可编辑的纯模板按状态、条件列出原名。新增候选和模块输入规则都可用 `uai.brief(row)` 单独显示。输入规则按与列表相同的逻辑区分模板和读回值，不会把字段模板当作新增对象。实际存值、生效值与诊断仍展开。保存摘要省略 `observed` 抽样，检查实际值时读取完整 `readback` 或重开草稿。不要把摘要当成写入数据。
 
-PIE 截图摘要保留总览 `overview_index`、成功帧组的首图 `first_frame_index` 和记录到的一致原始尺寸 `size`。连续多组成功截图可合列显示，`common` 是共有字段，`capture_collection` 列出各行的列名。失败帧、漏帧和诊断单列。按 `result.payload["results"]` 各组 `overview.artifact_index` 和 `frames` 各帧的 `artifact_index` 取 `result.artifacts[i]`，不要把总览当原帧或假定索引连续。
+[PIE 游玩与录制](active/pie_flows.md) 用 `s=c.pie.start("visit",snapshot="player",audio=True)` 后 `s.play(view=项目相对PNG路径)` 看画面。按需用 `s.part` 组合输入并以 MP4 复看，静音会话省略 audio。观察已有机位用 `s.cameras()`，调试运行时对象用 `s.run` 和 `s.ref`。
+
+PIE 截图摘要保留可选音轨 `audio_index`、总览 `overview_index`、成功帧组的首图 `first_frame_index` 和记录到的一致原始尺寸 `size`。连续多组成功截图可合列显示，`common` 是共有字段，`capture_collection` 列出各行的列名。失败帧、漏帧和诊断单列。按 `result.payload["results"]` 各组 `overview.artifact_index` 和 `frames` 各帧的 `artifact_index` 取 `result.artifacts[i]`，不要把总览当原帧或假定索引连续。
 
 蓝图节点行的 `inputs`、`outputs` 描述模板上的引脚。自身成员用 `Get 成员名 (Self)` 查，核对输出名和类型。无后缀的同名项可能是其他对象的函数。出现在 `connect` 的输入须按接线规则赋值。`pins: inspect_after_creation` 提示依赖实际节点。按引脚拖出的候选使用当前图与连线，背景菜单支持在节点尚未填全时查询。失败优先核对 `payload.issues`，其中 `related` 在可判定时提示同图后续独立节点的选择、近似名或误写字面值的引脚。它不预测未创建节点的动态类型，也不替代提交时的原生校验。
 
@@ -441,7 +443,7 @@ ue.content_graph.compound(
 
 ### 项目设置、外部来源和旧工作区
 
-资产草稿使用前文的 `asset.find/open/apply`。项目设置和显式来源导入保留各自的路径与持久端。已经建立的 `content_graph` 工作区可以继续打开、导入和恢复，其 typed handle 仍可显式使用。
+资产草稿使用前文的 `asset.find/open/apply`。项目设置和显式来源导入保留各自的路径与持久端。已经建立的 `content_graph` 工作区可以继续打开、导入和恢复，SDK 仍提供工作区句柄。底层导出和导入命令标为 `dormant`，普通命令搜索不会列出。需要核对历史命令及其接替项时，给 `query.command.search` 指定 `mode="compatibility"`。
 
 ```python
 workspace = ue.content_graph.export_workspace(
@@ -972,12 +974,12 @@ ueagentinterfacecmd describe animation.sequence.pose.sample --parameter input --
 
 ## 静态 binding 生成
 
-静态 binding 的唯一输入是 C++ `FUeAgentImmutableCommandRegistry` 经
+在发行包的 `UeAgentInterfaceCMD` 目录中执行下方命令。如果插件已复制到项目的 `Plugins` 中，请把清单路径换成实际插件路径。静态 binding 的唯一输入是 C++ `FUeAgentImmutableCommandRegistry` 经
 `FUeAgentActiveCommandManifest` 导出的正式 manifest：
 
 ```powershell
 python tools/uai_binding/generate_bindings.py `
-  --manifest ../Plugins/UeAgentInterface/Resources/UaiCommandManifest.json `
+  --manifest ../UeAgentInterface/Resources/UaiCommandManifest.json `
   --output-root cli/uai
 ```
 

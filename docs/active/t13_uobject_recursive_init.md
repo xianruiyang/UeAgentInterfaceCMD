@@ -1,8 +1,14 @@
 # T13 UObject/DataAsset SDK and CLI
 
-Import only `uai` and use `uai.connect_project()` for the local project. The final
-manifest generates the default `content_graph` namespace for the two T13
-contracts:
+For a new asset, select a supported creation candidate with `client.asset.find`
+in the destination folder. Pass its `create` value and required inputs to
+`client.asset.open`. For existing assets, open the package directly.
+Edit the HJSON files and submit with `client.asset.apply`.
+
+## Explicit recursive initialization and existing workspaces
+
+The SDK keeps explicit helpers for this input schema. Normal command search
+excludes the two dormant workspace bindings.
 
 The recursive schema creates an absent root. Pass its complete document through
 the public inline helper, then export independently to inspect the result:
@@ -14,10 +20,12 @@ with uai.connect_project() as client:
     result = client.content_graph.import_inline(
         "/Game/StrictV2/T13/DA_Recursive.DA_Recursive", document,
     )
+    result.raise_for_error()
     workspace = client.content_graph.export_workspace(
         "/Game/StrictV2/T13/DA_Recursive.DA_Recursive",
         name="dataasset",
     )
+    workspace.result.raise_for_error()
     # Edit the visible Category/type/value rows below workspace.path.
     result = workspace.import_changes()
 ```
@@ -67,7 +75,7 @@ returns `workspace_refresh` and refreshes the standard HJSON and current baselin
 in that workspace. Read the refreshed files for newly created items and changed
 values. If `content_graph_import_applied_workspace_refresh_failed` is returned,
 the asset was applied: export a fresh workspace instead of replaying the import.
-The shared behavior belongs to [Plugin T13](../../../Plugins/UeAgentInterface/docs/active/t13_uobject_recursive_init.md).
+The shared behavior belongs to [Plugin T13](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/docs/active/t13_uobject_recursive_init.md).
 
 The raw command/CLI wire still carries an absolute path internally, but it is a
 machine integration surface rather than model guidance. Model-facing Python

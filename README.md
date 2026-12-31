@@ -4,7 +4,7 @@
 
 Open a local HJSON draft, look up the fields, nodes or creation templates you need, then submit related changes together. Blueprints, materials, effects and levels share that workflow. An AI agent can keep the complete draft and query results on disk and bring only relevant entries into context.
 
-**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.29/UAI-UE5.9.0-Win64-Source.zip)
+**[Install the editor plugin and SDK](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/INSTALL.md)** · [Complete source package](https://github.com/xianruiyang/UeAgentInterfacePak/releases/download/v2026.12.31/UAI-UE5.9.0-Win64-Source.zip)
 
 ## Token savings vs. the official UE 5.9 MCP
 
@@ -16,11 +16,17 @@ UAI used **32.24% fewer tokens** with a fresh agent and project for each task an
 
 [Doors](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/01-door.md) · [Material](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/02-material.md) · [UI](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/03-ui.md) · [Niagara](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/04-niagara.md) · [PCG](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/05-pcg.md) · [Combat](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/06-knight.md) · [Blockout](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/07-whitebox.md) · [Enemy AI](https://github.com/xianruiyang/UeAgentInterfacePak/blob/main/docs/benchmarks/prompts/08-enemy.md)
 
-This repository provides the **Python SDK and CLI 0.9.0**. Use `ueagentinterfacecmd` for a single request or `import uai` to reuse results and batch edits in a script.
+This repository provides the **Python SDK and CLI 0.10.0**. Use `ueagentinterfacecmd` for a single request or `import uai` to reuse results and batch edits in a script.
+
+## Play and inspect a level
+
+Use [`client.pie`](docs/active/pie_flows.md) to run a background Play in Editor session. The agent can see the player’s view, hear the game when enabled and decide what to press next. For a scripted check, `session.run(steps)` can collect values without capturing pictures or sound.
+
+[Watch the playtest](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.31/README.md#playtesting) · [Skeletal animation examples](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.31/README.md#animation) · [What changed in v2026.12.31](https://github.com/xianruiyang/UeAgentInterfacePak/blob/v2026.12.31/docs/releases/2026-12-31.md)
 
 ## Connect to UE 5.9.0
 
-Start the [matching UAI 0.8.0 plugin](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/README.md) in the editor. From this repository's root, run these commands with Python 3.10 or later. Substitute your project path.
+Start the [matching UAI 0.9.0 plugin](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/README.md) in the editor. From this repository's root, run these commands with Python 3.10 or later. Substitute your project path.
 
 ```powershell
 python.exe .\tools\sdk_environment.py install
@@ -70,6 +76,6 @@ Use `work.read("settings")` for the saved data. Query the editor again to verify
 
 - `install --with-animation` includes NumPy and SciPy. Run `status` to see what is installed.
 - `uninstall` removes the environment and launcher owned by this installation.
-- Already using a virtual environment? Install from this directory with `python -m pip install ".[authoring]"`. The [release page](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.29) also provides a wheel. Install the `authoring` extra for HJSON and YAML support.
+- Already using a virtual environment? Install from this directory with `python -m pip install ".[authoring]"`. The [release page](https://github.com/xianruiyang/UeAgentInterfacePak/releases/tag/v2026.12.31) also provides a wheel. Install the `authoring` extra for HJSON and YAML support.
 
 [Detailed SDK and CLI reference in Chinese](docs/PYTHON_SDK_AND_CLI.md) · [License](LICENSE)

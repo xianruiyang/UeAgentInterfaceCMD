@@ -283,8 +283,8 @@ class OperationHandle:
         """
         return self._wait(timeout, poll_seconds, until, on_observation)
 
-    def _wait(self, timeout, poll_seconds, until, on_observation, first_status=None, *, poll_from_start=False,
-              omit_terminal_result=False):
+    def _wait(self, timeout, poll_seconds, until, on_observation, first_status=None, *,
+              omit_terminal_result=False, expected_seconds=0):
         if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
                                     or not math.isfinite(timeout) or timeout <= 0):
             raise UsageError(code="operation_timeout_invalid", message="timeout must be positive or None")
@@ -314,19 +314,29 @@ class OperationHandle:
             return value
 
         resume = (lambda: self._resume(True)) if omit_terminal_result else self.resume
+        # Poll period is measured between dispatches. A completed native call,
+        # persistence or observation callback already consumed part of it.
+        def schedule_poll():
+            now = time.monotonic()
+            # Only final-only, known-duration work supplies a hint. Keep early errors
+            # observable and return to short polls near the expected end.
+            remaining = expected_seconds - (now - started)
+            return now + max(poll_seconds, min(0.75, 0.84 * remaining))
+
+        next_poll = None
         if first_status is not None:
             result = first_status
         elif self._unobserved_accept and self._generation is not None and until is None and on_observation is None:
             # resume validates custody/generation before native work. Terminal
             # operations return their snapshot without replaying work.
+            next_poll = schedule_poll()
             result = timed("resume", resume)
             error = result.error
             if not result.ok and isinstance(error, Mapping) and error.get("code") == "operation_generation_mismatch":
                 # The owner rejects this mismatch before mutation; refresh once
                 # and continue through the ordinary observed-state loop.
+                next_poll = None
                 result = timed("status", self.status)
-            elif result.ok and not result._machine_payload.get("terminal"):
-                timed("sleep", lambda: time.sleep(poll_seconds))
         else:
             result = timed("status", self.status)
         while result.ok:
@@ -353,39 +363,37 @@ class OperationHandle:
                 return terminal_receipt()
             if until is not None and until(result):
                 return result
+            if payload.get("error_code") == "native_stop_pending_deadline_exceeded":
+                return result
+            # Decide from this observation before waiting. In particular
+            # "active" is a successful, nonterminal PIE startup.
+            now = time.monotonic()
+            if next_poll is not None:
+                wake = next_poll if deadline is None else min(deadline, next_poll)
+                if wake > now:
+                    timed("sleep", lambda: time.sleep(wake - now))
             if deadline is not None and time.monotonic() >= deadline:
                 raise UsageError(code="operation_wait_timeout",
                                  message="the operation is still pending; recover the saved operation to continue",
                                  diagnostic={"recovery_name": self.recovery_name, "retry_safe": False})
-            if payload.get("error_code") == "native_stop_pending_deadline_exceeded":
-                return result
-            previous_resume = calls["resume"]
+            next_poll = schedule_poll()
             result = timed("resume", resume)
             if first_status is not None:
                 first_status = None
                 if not result.ok and (result.error or {}).get("code") == "operation_generation_mismatch":
-                    # Another client advanced the recovered generation. Read its
-                    # actual status before attempting any further native work.
+                    # Another client advanced the recovered generation.
+                    next_poll = None
                     result = timed("status", self.status)
-                    continue
-            if result.ok and not result._machine_payload.get("terminal"):
-                delay = poll_seconds
-                if poll_from_start:
-                    # The game thread may have spent an entire poll interval publishing the selected assets.
-                    delay = max(0.0, delay - (calls["resume"] - previous_resume))
-                    if deadline is not None:
-                        delay = min(delay, max(0.0, deadline - time.monotonic()))
-                if delay:
-                    timed("sleep", lambda: time.sleep(delay))
         return result
 
-    def finish(self, *, timeout=None, poll_seconds=0.1, on_observation=None):
+    def finish(self, *, timeout=None, poll_seconds=0.1, on_observation=None, expected_seconds=0):
         """Collect the terminal receipt and release this operation's resources."""
         # Final-only consumers fetch the full terminal signal on receipt.
         # Keep the original snapshots for observers and interactive sessions.
         final_only = on_observation is None and self._runtime_session is None
         receipt = self._wait(timeout, poll_seconds, None, on_observation,
-                             poll_from_start=final_only, omit_terminal_result=final_only)
+                             omit_terminal_result=final_only,
+                             expected_seconds=expected_seconds if on_observation is None else 0)
         return self._release_after_wait(receipt)
 
     def _release_after_wait(self, receipt):
@@ -405,7 +413,7 @@ class OperationHandle:
         """
         return self._finish_result(timeout, poll_seconds, on_observation)
 
-    def _finish_result(self, timeout=None, poll_seconds=0.1, on_observation=None, first_status=None, *, poll_from_start=False):
+    def _finish_result(self, timeout=None, poll_seconds=0.1, on_observation=None, first_status=None):
         from .errors import ProtocolError
         from .result import Result
 
@@ -419,7 +427,7 @@ class OperationHandle:
                 on_observation(observation)
 
         receipt = self._release_after_wait(self._wait(
-            timeout, poll_seconds, None, collect, first_status, poll_from_start=poll_from_start,
+            timeout, poll_seconds, None, collect, first_status,
             omit_terminal_result=self._runtime_session is None))
         validation_started = time.monotonic()
         collect(receipt)

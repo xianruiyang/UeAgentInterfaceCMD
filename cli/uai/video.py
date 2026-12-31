@@ -303,7 +303,7 @@ def _movie(path, args, want_audio, *, expected_pts=None, frame_manifest=None):
             for i, rows in enumerate(manifests):
                 manifest = work / f"frames{i}.ffconcat"
                 manifest.write_text(rows, encoding="utf-8")
-                inputs.extend(["-f", "concat", "-safe", "0", "-protocol_whitelist", "file", "-i", manifest])
+                inputs.extend(["-f", "concat", "-safe", "0", "-protocol_whitelist", "file,subfile", "-i", manifest])
             args = [*inputs, *args]
         _run("ffmpeg", "-nostdin", "-v", "error", "-n", *args,
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p",
@@ -452,6 +452,7 @@ def _pie_capture(payload, collection):
     # A missed tick has no image. Keep actual game time, do not fill gaps.
     images = [f for f in frames if f.get("status") == "succeeded"]
     return dict(frames=images, capture={"sampling_clock": "game_seconds"},
+                game_end=group.get("game_seconds"), game_audio=group.get("audio"),
                 collection=group["name"], status=group.get("status"),
                 missed_frames=group.get("missed_frames", 0),
                 failed_frames=group.get("failed_frames", len(frames) - len(images)))
@@ -459,9 +460,21 @@ def _pie_capture(payload, collection):
 
 def _image_file(image):
     source = image._absolute_path
+    if getattr(image, "_offset", None) is not None and image.media_type in ("image/jpeg", "image/png"):
+        return source
     if source.suffix.lower() not in (".png", ".jpg", ".jpeg", ".bmp"):
         raise ValueError("An individual capture must be an image")
     return source
+
+
+def _image_url(image):
+    local = _image_file(image).as_posix()
+    if "\n" in local or "\r" in local:
+        raise ValueError("Image paths may not contain line breaks")
+    offset = getattr(image, "_offset", None)
+    if offset is not None:
+        return f"subfile,,start,{offset},end,{offset + image.byte_count},,:file:{local}"
+    return "file:" + local
 
 
 def _pie_image(receipt, frame, ordinal):
@@ -491,7 +504,7 @@ def _sheet_page(images, target, crop, native_cols):
                      f"flags=lanczos,setsar=1,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:0x15171a")
     inputs, filters, layout = [], [], []
     for i, image in enumerate(images):
-        inputs.extend(["-threads", "1", "-i", _image_file(image)])
+        inputs.extend(["-threads", "1", "-i", _image_url(image)])
         filters.append(f"[{i}:v]format=rgb24,{transform}[v{i}]")
         layout.append(f"{(i % cols) * (w+4)}_{(i // cols) * (h+4)}")
     if n > 1:
@@ -595,6 +608,8 @@ def encode(receipt, destination, *, audio_receipt=None, speed=1.0, crop=None, re
         if audio_receipt is not None:
             raise ValueError("PIE game time is not a live audio clock")
         data = _pie_capture(payload, collection)
+        if repeat > 1 and data.get("game_audio") is not None:
+            raise ValueError("Record with audio=False for a silent loop, or encode the game mix with repeat=1.")
         if len(data["frames"]) < 2 or not receipt.artifacts:
             raise ValueError("Need at least two observed PIE frames with individual images")
         path, _ = resolve_project_relative(receipt.artifacts[0]._client, destination)
@@ -613,6 +628,13 @@ def _frame_input(receipt, data, speed, repeat, realtime, on_frame=None):
     if min(gaps) < 1:
         raise ValueError("Distinct exposures collapse at microsecond precision")
     tail = round(statistics.median(gaps))
+    # Game clips have a measured stop. A still on the exact boundary needs
+    # a positive final sample duration, not an invented exposure interval.
+    if clock == "game_seconds" and data.get("game_end") is not None:
+        past_last = data["game_end"] - samples[-1][0]
+        if not math.isfinite(past_last) or past_last < -1e-6:
+            raise ValueError("PIE collection ended before the last presented image")
+        tail = max(1, round(past_last * 1e6 / speed))
     timing = {}
     rows = ["ffconcat version 1.0"]
     extra = receipt.additional_artifacts
@@ -627,18 +649,12 @@ def _frame_input(receipt, data, speed, repeat, realtime, on_frame=None):
             if type(index) is not int or not 0 <= index < len(extra):
                 raise ValueError(f"Sample {i} has no individual image. Capture with write_individual_frames enabled.")
             image = extra[index]
-        source = _image_file(image)
+        local = _image_url(image)
         if on_frame is not None:
-            # Keep machine paths private. A repeat or retime doesn't create a
-            # new observation. No extra read, copy or UE request by default.
-            on_frame(timestamp, source.read_bytes())
-        # Use a quoted local URL in the concat demuxer. No per-frame hardlinks or
-        # cross-volume copies. Newlines cannot be represented in a manifest row.
-        local = source.as_posix()
-        if "\n" in local or "\r" in local:
-            raise ValueError(f"Sample {i} has a line break in its image path")
+            on_frame(timestamp, image.read_bytes() if getattr(image, "_offset", None) is not None
+                     else _image_file(image).read_bytes())
         escaped = local.replace("'", "'\\''")
-        rows += [f"file 'file:{escaped}'", "option framerate 1000000"]
+        rows += [f"file '{escaped}'", "option framerate 1000000"]
         if i < len(gaps):
             rows.append(f"duration {gaps[i]/1e6:.6f}")
     if repeat > 1:
@@ -684,7 +700,29 @@ def _encode_frames(receipt, data, path, audio_receipt, speed, crop, repeat=1, on
         receipt, data, speed, repeat, audio_receipt is not None, on_frame)
     t0 = samples[0][0]
     args = []
-    if audio_receipt is not None:
+    game_audio = data.get("game_audio")
+    if game_audio is not None:
+        if (clock != "game_seconds" or game_audio.get("clock") != clock
+                or game_audio.get("source") != "pie_master_submix"
+                or abs(game_audio["ended_seconds"] - data["game_end"]) > 1e-6):
+            raise ValueError("Game audio must belong to this PIE interval")
+        rate = game_audio["sample_rate_hz"]
+        index = game_audio.get("artifact_index")
+        if type(index) is not int or not 0 <= index < len(receipt.artifacts):
+            raise ValueError("Missing PIE audio artifact")
+        wav = receipt.artifacts[index]._absolute_path
+        offset = round((t0 - game_audio["started_seconds"]) * rate)
+        length = round((game_audio["ended_seconds"] - t0) * rate)
+        available = game_audio["sample_frames"] - offset
+        if (wav.suffix.lower() != ".wav" or offset < 0 or min(length, available) <= 0
+                or abs(available - length) > game_audio["max_buffer_frames"] + 1):
+            raise ValueError("The PIE mix does not cover this capture within one device buffer")
+        end = offset + min(length, available)
+        args += ["-i", wav, "-map", "1:a:0", "-af",
+                 f"atrim=start_sample={offset}:end_sample={end},asetpts=PTS-STARTPTS,{_tempo(speed)}"]
+        timing.update(audio_offset_samples=offset, sample_rate_hz=rate, audio_samples=end-offset,
+                      peak=game_audio["peak"], duration_error_seconds=game_audio["duration_error_seconds"])
+    elif audio_receipt is not None:
         sound = _receipt(audio_receipt)
         meta = data["capture"]
         if not meta.get("clock_instance") or sound.get("clock_instance") != meta["clock_instance"]:
@@ -702,7 +740,8 @@ def _encode_frames(receipt, data, path, audio_receipt, speed, crop, repeat=1, on
                       max_buffer_frames=sound["max_buffer_frames"])
     args += ["-map", "0:v:0", "-vf", _crop(crop)+"pad=ceil(iw/2)*2:ceil(ih/2)*2",
              "-bsf:v", f"setts=duration='if(eq(N,{len(us)-1}),{tail},DURATION)'"]
-    result = _movie(path, args, audio_receipt is not None, expected_pts=[t/1e6 for t in us],
+    result = _movie(path, args, audio_receipt is not None or game_audio is not None,
+                    expected_pts=[t/1e6 for t in us],
                     frame_manifest=rows)
     return dict(result, clock=clock, first=t0, last=samples[-1][0], speed=speed,
                 duplicates=len(data["frames"])-len(samples), max_gap=max(gaps)*speed/1e6, **timing)

@@ -9,14 +9,13 @@ local lights. Other light-specific settings require a full draft.
 ```python
 opened = client.asset.open(at=target, profile_id="scene_editing")
 opened.raise_for_error()
-draft = opened.payload["draft"]
-# Read level.hjson and edit the relevant Actor file under draft.
-client.asset.apply(drafts=[draft], mode="check").raise_for_error()
+# Read level.hjson and edit the relevant Actor file in the opened draft.
+client.asset.apply([opened], mode="check").raise_for_error()
 # With the target map current, inspect the proposed placement when needed.
-context = client.world.scene_context(input={"workspace_root": draft, "surface_overlap": "exists"})
+context = client.world.scene_context(input={"workspace_root": opened.payload["draft"], "surface_overlap": "exists"})
 context.raise_for_error()
 overlap = context.payload["analysis"]["surface_overlap"]
-client.asset.apply(drafts=[draft]).raise_for_error()
+client.asset.apply([opened]).raise_for_error()
 ```
 
 For a blank map or a switch to a saved map, issue the finite `world_context`
@@ -30,7 +29,7 @@ The SDK returns the completed scene query in `world.scene_context`. Use
 `client.execute_exact("world.scene_context", params)` for explicit observation
 or cancellation of a deferred query.
 
-Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
+Omit `profile_id` for the full draft. Both directories can coexist. Reopen using `client.asset.open(at=draft)` to retain the chosen projection. Actor or Component fields outside the scene profile keep their native values. Handwritten out-of-profile changes receive a diagnostic. Keep the complete PostProcessVolume Settings value when editing a member of that struct. See the [native field scope](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/docs/active/t26_level_world_domain.md#optional-scene-editing-profile). Geometry analysis reports its actual examined scope and is optional for committing a draft.
 
 For a proposed placement in the current editor map, pass the selected draft directory as `input.workspace_root` to either scene query. An explicit region limits the analysis. An `exists` result can stop at the first observed overlap. If the draft or its relevant native inputs change, query it again for current evidence.
 
@@ -124,7 +123,7 @@ for another projection/page; `object_ref` filters one exact object. Each of obje
 facts, surface totals and coverage has its own count and `has_more` indication.
 Names are navigation data, not a statement of narrative purpose. Geometry facts
 are not pass/fail design judgments or proof of visible Z-fighting. See
-[the native contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t26_level_world_domain.md#scene-context-and-geometry-analysis)
+[the native contract](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/docs/active/t26_level_world_domain.md#scene-context-and-geometry-analysis)
 for representations, ratios, unsupported cases and resource bounds.
 
 Completed geometry snapshots retain their materialized facts, totals, coverage
@@ -305,7 +304,7 @@ For a draft addition, query the target level's `actors` collection by class.
 Use a file listed in its `actor_files`, including on a blank map.
 
 ```python
-at = {"root": opened.payload["draft"], "file": actor_file, "key": ["actors"]}
+at = {"root": opened, "file": actor_file, "key": ["actors"]}
 page = client.asset.find(at=at, want="addable", text=class_name, template=True).raise_for_error().payload
 [item] = page["items"]  # unique match with an entry
 shard = client.draft(opened, item)
@@ -433,8 +432,11 @@ Replace the placeholders with returned names. Many Actors have a component named
 `StaticMeshComponent0`; its Actor container is required to disambiguate it. Use
 only fields applicable to that component type.
 
-Export once using the SDK-managed workspace, not a raw `workspace_path` argument
-to CLI dispatch:
+For a Level draft, open the package as in the first example, locate the component
+with `asset.find` and submit the saved draft with `asset.apply`.
+
+The following layout applies to an **existing full workspace**. Use its SDK
+handle for export and import.
 
 ```python
 workspace = client.content_graph.export_workspace(
@@ -603,7 +605,7 @@ uncertain import is not an instruction to replay the whole replacement.
 New Actors do not inherit old identities or incoming references. A folder-scope purge is useful
 only when that complete folder scope is intended; it is not required for an exact
 keyed Actor replacement. Same-workspace transaction behavior and remaining
-boundaries are defined in [Plugin T26](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.29/docs/active/t26_level_world_domain.md#replacement-through-the-existing-workspace).
+boundaries are defined in [Plugin T26](https://github.com/xianruiyang/UeAgentInterface/blob/v2026.12.31/docs/active/t26_level_world_domain.md#replacement-through-the-existing-workspace).
 
 Use `workspace.import_changes()` for that same directory. Target identity, revision,
 apply evidence and independent readback remain service-owned; the caller consumes

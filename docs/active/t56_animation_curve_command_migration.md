@@ -96,7 +96,7 @@ The query settles only the selected sequence's existing compression task.
 before and after this step. They cannot establish which pose source every UE
 playback override will use.
 
-`adjacent_skin_folds` keeps its compatibility name across all bone pairs, including nonadjacent bones and seams with no shared weights. The independent query reads the selected mesh's effective PhysicsAsset. Ordinary bone authoring uses the bound component's effective PhysicsAsset, including overrides. Use the same mesh, LOD, reference scale and asset when comparing the two queries. [Reading a draft capture](t22_sequence_domain.md#reading-ordinary-self-collision-in-a-draft-capture)
+`adjacent_skin_folds` keeps its compatibility name across all bone pairs, including nonadjacent bones and seams with no shared weights. The independent query reads the selected mesh's effective PhysicsAsset. Ordinary bone authoring uses the bound component's effective PhysicsAsset, including overrides. Use the same mesh, LOD, reference scale and asset when comparing the two queries. [Reading a draft capture](t22_sequence_domain.md#reading-optional-legacy-self-collision-in-a-draft-capture)
 
 The F718 query with `PA_Mannequin` returned about 0.6166 cm raw, 0.6166 cm accepted and 0 cm effective on triangles 33589/32422. Its `verified_reference_path` spans fractions 0 to 1. The two half-thicknesses are 8.535752 and 6 cm, and `surface_path_upper_cm` is about 3.413 cm. The same three length fields at the top of `adjacent_skin_folds` cover the sampled selection. A `bone_pairs` row covers one pair of regions, and its witnesses each describe one original line.
 

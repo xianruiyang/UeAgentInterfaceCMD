@@ -275,7 +275,7 @@ class Client(GeneratedClientBindingsMixin):
             if binding.command_id == "editor.session" and result.ok:
                 self.operation._track_world_transition(params, result.operation)
             elif binding.command_id in {"asset.apply", "world.scene_context"}:
-                return result.operation._finish_result(first_status=result, poll_from_start=True)
+                return result.operation._finish_result(first_status=result)
         return result
 
     def execute_exact(self, command_id, params):

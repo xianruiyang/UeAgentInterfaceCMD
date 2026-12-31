@@ -1,12 +1,15 @@
 # T60 HJSON External-Input SDK Projection
 
-Use `client.content_graph.export_workspace(...)` to obtain a workspace handle,
+For normal asset drafts use `client.asset.open`, `client.asset.find` and
+`client.asset.apply`. The examples here cover explicit inputs and existing
+workspaces. Use `client.content_graph.export_workspace(...)` to obtain a handle,
 then `workspace.import_changes()` to import edits to its ordinary HJSON files.
 For an existing standalone HJSON document, use `client.content_graph.import_file`
 or `import_inline`. The SDK deliberately does not expose a callable
 `client.content_graph.import_workspace`; the exact server command remains the
-shared import binding. Discover commands with `client.query.command_search(...)`
-and consult the current SDK signatures for the appropriate source carrier.
+shared import binding. The two workspace bindings are dormant. Set
+`mode="compatibility"` in `client.query.command_search(...)` to inspect them.
+Use the SDK helper that matches the input carrier.
 No task-local generated helper or second command catalog remains active.
 
 The current server consumes a versioned `uai.hjson.external_input/1` document

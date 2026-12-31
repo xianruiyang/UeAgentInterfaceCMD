@@ -17,6 +17,8 @@ def _capture_fields(group):
     """Project the same derived fields into the PIE receipt and its console view."""
     fields = {"overview_index": (group.get("overview") or {}).get("artifact_index"),
               "gap_count": len(group.get("gaps") or [])}
+    if isinstance(group.get("audio"), Mapping):
+        fields["audio_index"] = group["audio"].get("artifact_index")
     frames = group.get("frames") or []
     if frames and all(f.get("status") == "succeeded" for f in frames):
         fields["first_frame_index"] = frames[0].get("artifact_index")
@@ -46,7 +48,7 @@ def _materialize_failure(exc: OSError, *, phase: str, destination: PurePosixPath
 class ArtifactHandle:
     """Own a machine locator and expose only explicit short materialization."""
 
-    __slots__ = ("_absolute_path", "_byte_count", "_client", "_media_type")
+    __slots__ = ("_absolute_path", "_byte_count", "_client", "_media_type", "_offset")
 
     def __init__(
         self,
@@ -67,6 +69,7 @@ class ArtifactHandle:
         if not source.is_absolute():
             source = find_project_root(client._connection.source_path) / source
         self._absolute_path = source.resolve()
+        self._offset = None
         self._media_type = media_type if isinstance(media_type, str) else None
         self._byte_count = (
             byte_count
@@ -87,6 +90,31 @@ class ArtifactHandle:
             "ArtifactHandle("
             f"media_type={self._media_type!r}, byte_count={self._byte_count!r})"
         )
+
+    def _slice(self, offset: int, length: int, media_type: str) -> ArtifactHandle:
+        """An immutable media view into one verified publication."""
+        from copy import copy
+        if (self._offset is not None or type(offset) is not int or type(length) is not int
+                or offset < 0 or length <= 0
+                or self._byte_count is not None and offset + length > self._byte_count):
+            raise ValueError("Invalid capture byte range")
+        handle = copy(self)
+        handle._offset, handle._byte_count, handle._media_type = offset, length, media_type
+        return handle
+
+    def _read(self, source: BinaryIO) -> bytes:
+        if self._offset is not None:
+            source.seek(self._offset)
+            data = source.read(self._byte_count)
+            if len(data) != self._byte_count:
+                raise OSError("The published frame is truncated")
+            return data
+        return source.read()
+
+    def read_bytes(self) -> bytes:
+        """Read just this artifact or individual media sample, without a staging copy."""
+        with self._absolute_path.open("rb") as source:
+            return self._read(source)
 
     def materialize(
         self,
@@ -124,6 +152,9 @@ class ArtifactHandle:
                                           facts={"phase": phase, "property_path": "artifact",
                                                  "expected_value": "existing file"}) from None
             with source:
+                if self._offset is not None:
+                    from io import BytesIO
+                    return self._copy_to(BytesIO(self._read(source)), requested, target, on_conflict)
                 return self._copy_to(source, requested, target, on_conflict)
         except OSError as exc:
             raise _materialize_failure(exc, phase=phase, destination=target.path) from None
@@ -260,7 +291,7 @@ def _roles_from_payload(
     signal = payload.get("latest_signal")
     if isinstance(signal, Mapping) and isinstance(signal.get("payload"), Mapping):
         owner = signal["payload"]
-    by_path = {artifact._absolute_path: artifact for artifact in artifacts}
+    by_path = {artifact._absolute_path: artifact for artifact in artifacts if artifact._offset is None}
 
     def resolve(reference: object, pointer: str) -> ArtifactHandle:
         locator = reference.get("locator") if isinstance(reference, Mapping) else None

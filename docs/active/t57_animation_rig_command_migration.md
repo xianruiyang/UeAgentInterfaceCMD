@@ -6,12 +6,13 @@ To create an IK Rig or an IK Retargeter, select an item from the native destinat
 ```python
 menu = client.asset.find(at={"folder": folder}, want="addable", text="IK Rig", template=True)
 menu.raise_for_error()
-opened = client.asset.open(at=package, create=menu.payload["items"][0]["create"])
+[rig] = menu.payload["items"]  # a unique creation candidate in the requested folder
+opened = client.asset.open(at=package, create=rig["create"])
 opened.raise_for_error()
-draft = opened.payload["draft"]
-# Set preview_mesh in the returned rig.hjson. For a retargeter, set rigs.source and rigs.target.
-client.asset.apply([draft], mode="check").raise_for_error()
-client.asset.apply([draft]).raise_for_error()
+# Edit rig.hjson in the opened draft and save the file. Set preview_mesh for an IK Rig
+# or rigs.source and rigs.target for an IK Retargeter.
+client.asset.apply([opened], mode="check").raise_for_error()
+client.asset.apply([opened]).raise_for_error()
 client.asset.open(at=package).raise_for_error()
 ```
 
